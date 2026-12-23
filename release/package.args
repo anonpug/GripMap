@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MPL-2.0
+# Unsigned description for NBT Manager's tools/package.py (one argument per
+# line); `make package` adds the version, sequence, key, output, payload and
+# the notices of everything in it (--assets, which the catalog refuses here).
+# The payload is a module built with the NBT toolchain, run by NBT Manager's
+# nbt-runner. It reads three values of the car: its acceleration, its speed and
+# the GPS's heading (navigation.GPSExtendedInfo holds no position). It sends
+# the car nothing.
+--app
+gripmap
+--compat
+nbt_6.5_armv7
+--bridge
+1.10
+--bridge-uses
+show,controller,runner
+--bridge-optional
+status,live-settings,gamepad,touch,car-data
+--bridge-cds
+driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo
+--setting
+debug_log|Debug log|off|off,on
+--property
+Project|anonpug GripMap
+--property
+Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
+--text
+A live g-force circle with your best corner, hardest braking and best launch.
+--text
+It checks the car's readings against the speed and the GPS before a best counts for all time.
+--text=
+--text
+For closed courses. Buttons lock while the car moves.
+--text=
+--text
+A first test version: not yet run in a car.
+--text=
+--text
+Source, licences and problems: https://github.com/anonpug/GripMap
+--icon
+release/icon.png
+--name
+Grip Map

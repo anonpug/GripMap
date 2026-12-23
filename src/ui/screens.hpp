@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MPL-2.0
+/* What each screen shows and what the knob does there. */
+#ifndef GRIP_UI_SCREENS_HPP
+#define GRIP_UI_SCREENS_HPP
+
+#include "core/meter.hpp"
+#include "core/standstill.hpp"
+#include "store/memory.hpp"
+#include "ui/view.hpp"
+
+namespace grip {
+
+enum Key { kTurnLeft, kTurnRight, kTiltLeft, kTiltRight, kPress, kBackKey, kOptionKey };
+
+class Screens {
+ public:
+  explicit Screens(Disk& disk);
+  /* `load`: false in a health check, which touches no file. */
+  Loaded start(bool load, uint64_t now);
+  Meter& meter() { return meter_; }
+
+  /* Before keys and view(): whether the car moves, and the clock. */
+  void tick(uint64_t now, Motion motion, bool car_data);
+  void key(Key key);
+  void tap(unsigned slot);
+  bool closing() const { return closing_; }
+
+  /* Filled anew; true when it is not what the last call showed. */
+  bool refresh();
+  const View& view() const { return view_; }
+
+  /* Something to write, and a moment to do so: the car stands, or `last`. */
+  bool wants_save(bool last) const;
+  void save();
+  const Best& all_time(unsigned kind) const { return kept_.best[kind]; }
+  const Settings& settings() const { return kept_.settings; }
+
+ private:
+  void go(PageKind page);
+  unsigned slots() const;
+  void press();
+  void collect();
+  bool locked() const { return motion_ == kMoving; }
+  double ring_g() const { return kept_.settings.ring ? 0.6 : 1.2; }
+  void fill_live(View* v) const;
+  void fill_best(View* v) const;
+  void fill_test(View* v) const;
+  void fill_settings(View* v) const;
+  void say_speed(char* out, size_t room, double kmh) const;
+  void say_status(View* v) const;
+
+  Meter meter_;
+  Memory memory_;
+  Kept kept_;
+  double counted_[kBests];  // of this session's bests, what all time has seen
+  uint64_t session_began_;
+  uint64_t now_;
+  Motion motion_;
+  bool car_data_, closing_, dirty_, failed_, all_time_, sure_;
+  uint64_t save_from_;  // not more often than every few seconds
+  PageKind page_;
+  unsigned focus_;
+  View view_;
+};
+
+}  // namespace grip
+
+#endif

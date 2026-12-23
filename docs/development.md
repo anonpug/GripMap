@@ -1,0 +1,37 @@
+# Build and package
+
+Grip Map is C++11 without exceptions, on the [NBT App SDK](https://github.com/NBTFoundry/sdk). It is a module that NBT Manager's `nbt-runner` loads, built the same way as [GarageBook](https://github.com/anonpug/GarageBook).
+
+| Folder | What is in it |
+| --- | --- |
+| `src/core` | From the car's texts to g-forces, the checks, the session. No screen or disk |
+| `src/store` | The settings, the checks' result and the all-time bests, in one small file |
+| `src/ui` | What each page shows and does, and the drawing |
+| `src/main.cpp`, `src/app` | The program |
+| `tests`, `tools` | Tests with a simulated car, screenshots, icon and notices |
+
+Put the SDK next to this repository, at the commit in `release/sdk.ref`, with its submodules. On Ubuntu 24.04:
+
+```sh
+sudo apt-get install g++ make python3 libx11-dev libegl-dev libgles-dev xvfb libegl-mesa0 libgl1-mesa-dri
+git clone https://github.com/NBTFoundry/sdk ../sdk
+git -C ../sdk checkout "$(cat release/sdk.ref)"
+git -C ../sdk submodule update --init --recursive
+
+make test                  # everything that runs on a desktop
+make test-asan             # the same under AddressSanitizer and UBSan
+make gallery               # the screens as pictures in build/gallery
+
+make -C ../sdk toolchain   # once
+make module                # build/nbt-gripmap.so, NBT Evo
+make module QNX_CPU=x86    # build-x86/nbt-gripmap.so, original NBT
+make module package APP_KEY=/path/to/your.key APP_SEQ=1
+```
+
+Raise `APP_SEQ` with every package you install, and keep the key out of the repository. After a change of the SDK or toolchain, run `make notice`.
+
+## How the checks work
+
+`src/core/meter.cpp`, class `Checker`. Over stretches of four seconds it adds up the forward reading and compares the sum with the change of speed. In turns it adds up the sideways reading divided by the speed and compares that with the change of the GPS heading. A line through zero is fitted to at least six such pairs of both signs. Its slope is about 1 for m/s² and 9.8 for g, and its sign is the direction. A poor fit is not believed.
+
+`tests/test_meter.cpp` runs this on a simulated car: both units, every combination of directions, 1 to 20 readings a second and a speed that lags by up to a second. On readings that have nothing to do with the drive it is wrong at most once in a hundred drives.
