@@ -114,6 +114,7 @@ static void all(const char* dir, int width, int height) {
   a.tick(d.now, kStandingStill, true);
   a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
   s.take(a, "test-first");
+  a.key(kBackKey);
   for (int i = 0; i < 4; ++i) d.block(a.meter()), a.tick(d.now, kMoving, true);
 
   a.meter().reset_session(d.now);
