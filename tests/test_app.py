@@ -27,6 +27,8 @@ MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 
 PRESS, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
+PAGE_FD = 11  # where NBT Manager passes the phone's page; kept free here
+os.dup2(os.open(os.devnull, os.O_RDWR), PAGE_FD)
 
 
 def xvfb():
@@ -128,6 +130,9 @@ class UserLaunchTest(unittest.TestCase):
         self.data, self.cds = self.tmp / "data", self.tmp / "cds"
         self.data.mkdir()
         self.cds.mkdir()
+        self.page, self.events = self.tmp / "page", self.tmp / "events"
+        self.page.touch()
+        self.events.touch()
         self.x, self.display = xvfb()
         self.speed, self.side, self.forward = 0, 0.0, 0.0
         self.quiet, self.feeding = threading.Event(), threading.Event()
@@ -155,12 +160,14 @@ class UserLaunchTest(unittest.TestCase):
                      % (self.side, self.forward)),
                     ("driving.speedActual", '{"speedActual":%d}' % self.speed),
                     ("navigation.GPSExtendedInfo",
-                     '{"GPSExtendedInfo":{"altitude":1,"heading":90.0000,"quality":3,"speed":0}}')):
+                     '{"GPSExtendedInfo":{"altitude":1,"heading":90.0000,"quality":3,"speed":0}}'),
+                    ("vehicle.time", '{"time":{"hour":15,"minute":41,"second":9,"date":23,"month":12,'
+                                     '"weekday":3,"year":2026}}')):
                 temporary = self.tmp / "cds-new"
                 temporary.write_text(f"{n} {value}\n")
                 temporary.rename(self.cds / f"nbt-bridge1-cds-{name}")
 
-    def start(self, memory="memory: first run", caps="show,controller,car-data"):
+    def start(self, memory="memory: first run", caps="show,controller,car-data,companion"):
         for end in (self.app_end, self.controller):
             if end:
                 end.close()
@@ -172,9 +179,13 @@ class UserLaunchTest(unittest.TestCase):
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.data), "NBT_BRIDGE_CAPS": caps,
             "NBT_CONTROLLER_FD": str(self.app_end.fileno()), "NBT_SETTING_DEBUG_LOG": "on",
         }
+        if "companion" in caps:
+            with open(self.page, "r+b") as page:
+                os.dup2(page.fileno(), PAGE_FD)
+            env.update(NBT_COMPANION_FD=str(PAGE_FD), NBT_COMPANION_EVENTS=str(self.events))
         if "car-data" in caps:
             env["NBT_CDS_DIR"] = str(self.cds)
-        app = App(env, pass_fds=(self.app_end.fileno(),))
+        app = App(env, pass_fds=(self.app_end.fileno(), PAGE_FD))
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(r"ready, 1280x480")
         self.assertRegex("\n".join(app.seen), memory)
@@ -197,6 +208,15 @@ class UserLaunchTest(unittest.TestCase):
         self.send()
         time.sleep(wait)
 
+    def widgets(self):
+        return self.page.read_text().splitlines()[1:]
+
+    def until(self, test, message, seconds=8):
+        deadline = time.monotonic() + seconds
+        while not test():
+            self.assertLess(time.monotonic(), deadline, f"{message}: {self.widgets()}")
+            time.sleep(0.05)
+
     def saved(self):
         return (self.data / "gripmap.dat").read_text().splitlines()
 
@@ -207,7 +227,7 @@ class UserLaunchTest(unittest.TestCase):
         self.tap(PRESS)  # Settings
         self.tap(PRESS)  # the next accent color
         app.wait(r"saved in", timeout=8)
-        self.assertEqual(self.saved()[:2], ["gripmap 1", "settings 1 0 0 0"])
+        self.assertEqual(self.saved()[:2], ["gripmap 2", "settings 1 0 0 0"])
         self.speed, self.side = 57, 3.0
         app.wait(r"motion: 2")
         time.sleep(0.2)
@@ -221,6 +241,28 @@ class UserLaunchTest(unittest.TestCase):
         self.assertEqual(self.saved()[1], "settings 1 0 0 0")
         app = self.start("memory: loaded")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_the_phone_shows_bests_and_sessions(self):
+        app = self.start()
+        self.assertIn("phone page on", "\n".join(app.seen))
+        app.wait(r"motion: 1")
+        self.until(lambda: "text\tAs of 12/23/2026 3:41 PM" in self.widgets(), "no date")
+        self.assertIn("text\tBest corner: nothing yet", self.widgets())
+        self.speed, self.side = 57, 3.0
+        self.until(lambda: any(w.startswith("text\tBest corner: 0.31 g") for w in self.widgets()), "no corner")
+        self.assertIn("text\tSome of this has not passed the checks: see Test.", self.widgets())
+        self.events.write_text("1\tview\tHistory\n")
+        self.until(lambda: any(re.match(r"list\trows\t[^\t]+\t1\t0\t0\tThis session: corner 0.31 [LR], .*not checked", w)
+                               for w in self.widgets()), "no history")
+        self.events.write_text("1\tview\tHistory\n2\tview\tTest\n")
+        self.until(lambda: any(re.match(r"text\tGas and brake: \d of 6 speed changes", w) for w in self.widgets()), "no test")
+        self.events.write_text("3\tview\tnonsense\n4\treset\t\n5\tview\tAll time\n")
+        self.until(lambda: "text\tBest corner: nothing yet" in self.widgets(), "no all time")
+        self.assertLessEqual({w.split("\t")[0] for w in self.widgets()}, {"title", "text", "choice"})
+        self.speed = 0
+        app.wait(r"saved in", timeout=8)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertRegex("\n".join(self.saved()), r"session 20261223 1541 \d+ 0 (306 0|0 306) 0 0")
 
     def test_back_closes(self):
         app = self.start()
@@ -332,9 +374,9 @@ class PackageTest(unittest.TestCase):
                                 "--output", str(package), str(payload)], cwd=ROOT, check=True, capture_output=True)
                 command = [str(verify), "--platform", platform, str(package), str(public), "gripmap", "nbt_6.5_armv7"]
                 out = subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()
-                for line in ("app=gripmap", "bridge=1.10", "bridge-uses=show,controller,runner",
-                             "bridge-optional=status,live-settings,gamepad,touch,car-data",
-                             "bridge-cds=driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo"):
+                for line in ("app=gripmap", "bridge=1.11", "bridge-uses=show,controller,runner",
+                             "bridge-optional=status,live-settings,gamepad,touch,car-data,companion",
+                             "bridge-cds=driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo,vehicle.time"):
                     self.assertIn(line, out)
                 self.assertEqual(asset(package, "NOTICE.txt"), (ROOT / "legal/NOTICE.txt").read_bytes())
                 data = bytearray(package.read_bytes())

@@ -11,12 +11,13 @@
 
 namespace grip {
 
-enum PageKind { kLivePage, kBestPage, kTestPage, kSettingsPage };
+enum PageKind { kLivePage, kBestPage, kTestPage, kSettingsPage, kHistoryPage };
 enum Tone { kPlain, kMuted, kAccent, kGood, kWarn, kBad };
 
-static const unsigned kButtons = 4;
+static const unsigned kButtons = 5;
 static const unsigned kSettingRows = 5;
 static const unsigned kTestRows = 6;
+static const unsigned kHistoryRows = 5;
 
 struct ViewLine {
   char label[24];
@@ -35,6 +36,8 @@ struct ViewLive {
   ViewDot dot;
   uint16_t trail_count;
   ViewDot trail[Session::kTrail];
+  uint16_t outline_count;  // 0: not enough of it yet
+  ViewDot outline[Session::kWays + 1];
   int16_t mark[kBests];  // how far out, in thousandths of the radius; 0 none
   char best[kBests][12];
   int16_t fill[kBests];  // thousandths
@@ -45,6 +48,11 @@ struct ViewGauge {
   char title[24], value[8], line[2][32];
   int16_t fill;
   uint8_t warm;  // in the accent color, not blue
+};
+
+struct ViewSession {
+  char when[24], corner[12], braking[8], launch[8], minutes[12];
+  uint8_t checked[3];  // the corner, braking and launch count for all time
 };
 
 struct View {
@@ -62,6 +70,8 @@ struct View {
   ViewGauge gauges[3];
   ViewLine lines[kTestRows];  // Test: what the car sends. Settings: the rows
   ViewLine checks[3];         // Test
+  uint8_t row_count;
+  ViewSession rows[kHistoryRows];
   char note_title[32], note[220];
 };
 

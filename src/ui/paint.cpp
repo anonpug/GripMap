@@ -18,7 +18,8 @@ namespace draw = nbt::ui::draw;
 
 const uint32_t kBg = 0x0d1013, kPanel = 0x1a1f23, kDial = 0x14191c, kField = 0x23292e,
                kStroke = 0x3f484f, kWhite = 0xeff3f7, kGrey = 0xa6b0b9, kDim = 0x6b767f,
-               kCyan = 0x74cdef, kGreen = 0x9ee0a3, kAmber = 0xffb454, kRed = 0xef7777;
+               kCyan = 0x74cdef, kGreen = 0x9ee0a3, kAmber = 0xffb454, kRed = 0xef7777,
+               kOutline = 0x4d8aa1;
 const lv_text_align_t kLeft = LV_TEXT_ALIGN_LEFT, kRight = LV_TEXT_ALIGN_RIGHT,
                       kCenter = LV_TEXT_ALIGN_CENTER;
 
@@ -28,8 +29,9 @@ struct Box {
 };
 
 // Where a finger can land, on the 1280 x 480 layout.
-Box button_box(unsigned i) {
-  const Box b = {36 + 305 * static_cast<int>(i), 374, 293, 47};
+Box button_box(unsigned i, unsigned count) {
+  const int n = std::max<int>(static_cast<int>(count), 4), step = 1220 / n;
+  const Box b = {36 + step * static_cast<int>(i), 374, step - 12, 47};
   return b;
 }
 Box setting_box(unsigned i) {
@@ -159,6 +161,11 @@ void paint_dial(lv_event_t* e) {
   for (int i = 1; i <= 3; ++i) pen.ring(x, y, r * i / 3, 2 * u, kStroke);
   pen.line(x - r, y, x + r, y, 2 * u, kStroke);
   pen.line(x, y - r, x, y + r, 2 * u, kStroke);
+  for (unsigned i = 0; i < v.outline_count; ++i) {
+    const ViewDot &p = v.outline[i], &q = v.outline[(i + 1) % v.outline_count];
+    pen.line(x + r * p.x / 1000.0, y + r * p.y / 1000.0, x + r * q.x / 1000.0, y + r * q.y / 1000.0,
+             2 * u, kOutline);
+  }
   for (unsigned i = 0; i < v.trail_count; ++i) {
     // Under a newer dot in the same place nobody sees it.
     if (i + 1 < v.trail_count && abs(v.trail[i].x - v.trail[i + 1].x) <= 4 &&
@@ -429,6 +436,25 @@ void draw_test(Canvas& c, const View& v, uint32_t accent) {
   c.paragraph(632, 248, 588, v.note, kWhite, 3);
 }
 
+void draw_history(Canvas& c, const View& v) {
+  const Fonts& f = c.fonts;
+  const Box list = {36, 60, 1208, 300};
+  c.outlined(list, kPanel, kStroke, 2);
+  static const int kAt[5] = {60, 420, 640, 840, 1040}, kWide[5] = {350, 200, 180, 180, 180};
+  static const char* const kHeads[5] = {"SESSION", "CORNER", "BRAKING", "LAUNCH", "TIME"};
+  for (unsigned i = 0; i < 5; ++i) c.text(kAt[i], 85, kWide[i], kHeads[i], kGrey, f.line, kLeft);
+  if (!v.row_count) c.text(60, 210, 1160, "No sessions yet", kWhite, f.item, kCenter);
+  for (unsigned i = 0; i < v.row_count; ++i) {
+    const ViewSession& s = v.rows[i];
+    const int y = 135 + 47 * static_cast<int>(i);
+    c.text(kAt[0], y, kWide[0], s.when, kWhite, f.line, kLeft);
+    c.text(kAt[1], y, kWide[1], s.corner, s.checked[0] ? kWhite : kAmber, f.line, kLeft);
+    c.text(kAt[2], y, kWide[2], s.braking, s.checked[1] ? kWhite : kAmber, f.line, kLeft);
+    c.text(kAt[3], y, kWide[3], s.launch, s.checked[2] ? kWhite : kAmber, f.line, kLeft);
+    c.text(kAt[4], y, kWide[4], s.minutes, kGrey, f.line, kLeft);
+  }
+}
+
 void draw_settings(Canvas& c, const View& v, uint32_t accent) {
   const Fonts& f = c.fonts;
   const Box list = {36, 60, 768, 362}, card = {816, 60, 428, 362};
@@ -501,12 +527,15 @@ int Painter::draw(void* self, const nbt::ui::DrawContext& where) {
     case kTestPage:
       draw_test(c, v, color);
       break;
+    case kHistoryPage:
+      draw_history(c, v);
+      break;
     default:
       draw_settings(c, v, color);
       break;
   }
   for (unsigned i = 0; i < v.button_count; ++i)
-    c.button(button_box(i), v.buttons[i], v.focus == static_cast<int>(i), !v.locked,
+    c.button(button_box(i, v.button_count), v.buttons[i], v.focus == static_cast<int>(i), !v.locked,
              v.chosen == static_cast<int>(i) ? color : kStroke);
   c.box(0, 433, 1280, 2, kStroke, 0);
   c.text(36, 457, 780, v.footer, kGrey, f.line, kLeft);
@@ -523,7 +552,7 @@ int Painter::hit(const View& v, int width, int height, int px, int py) {
       if (setting_box(i).has(x, y)) return static_cast<int>(i);
   }
   for (unsigned i = 0; i < v.button_count; ++i)
-    if (button_box(i).has(x, y)) return static_cast<int>(i);
+    if (button_box(i, v.button_count).has(x, y)) return static_cast<int>(i);
   return -1;
 }
 

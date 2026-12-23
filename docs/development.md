@@ -7,7 +7,7 @@ Grip Map is C++11 without exceptions, on the [NBT App SDK](https://github.com/NB
 | `src/core` | From the car's texts to g-forces, the checks, the session. No screen or disk |
 | `src/store` | The settings, the checks' result and the all-time bests, in one small file |
 | `src/ui` | What each page shows and does, and the drawing |
-| `src/main.cpp`, `src/app` | The program |
+| `src/main.cpp`, `src/app` | The program and the phone's page |
 | `tests`, `tools` | Tests with a simulated car, screenshots, icon and notices |
 
 Put the SDK next to this repository, at the commit in `release/sdk.ref`, with its submodules. On Ubuntu 24.04:

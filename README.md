@@ -16,6 +16,14 @@
 
 <img src="docs/assets/test.png" alt="The test page: raw readings, new readings per second, and checks against the speed and the GPS" width="960">
 
+**History** · Your last 40 sessions, under **Best**. Yellow numbers are from before the readings had passed the checks.
+
+<img src="docs/assets/history.png" alt="Five sessions with their dates, best corner, braking and launch in g, and minutes" width="960">
+
+**The outline** on the circle goes around the strongest forces of the session in every direction.
+
+**On your phone** · The NBT Manager phone app shows the bests, the sessions and the test results while Grip Map is open in the car: **Grip Map → Phone page**. It is view only and says of when it is.
+
 ## The first drive
 
 Nobody has written down what BMW's g-force readings mean, so Grip Map checks them itself:
@@ -29,7 +37,7 @@ Drive a normal trip with Grip Map open, with a few stops and turns. Then park an
 
 The car has to stand still for the buttons to work. While it moves there is only the circle.
 
-- **Reset** starts a new session. **Best** shows the best moments, **Test** the page above.
+- **Reset** ends the session and starts a new one, after a second press. **Best** shows the best moments and leads to the **History**. **Test** is the page above.
 - **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way.
 - **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
 
@@ -39,7 +47,7 @@ The car has to stand still for the buttons to work. While it moves there is only
 - **It records only while it is on the screen.** NBT Manager pauses an app when iDrive takes over.
 - **One odd reading is no best.** Two readings in a row have to reach it. Readings above 2 g are left out.
 - **A launch starts from a standstill.** Speeding up while rolling is not one.
-- **It reads three values:** the acceleration, the speed and the GPS heading, not your position. It sends the car nothing, and your bests stay on the head unit.
+- **It reads four values:** the acceleration, the speed, the car's clock and the GPS heading, not your position. It sends the car nothing, and your bests stay on the head unit.
 - **Some cars send no forward reading.** The dot then uses the change in speed, which is rough, and braking and launches do not count for all time.
 
 [Build and package](docs/development.md) · [Test in the car](docs/car-test.md) · [Changelog](CHANGELOG.md) · [Credits and licences](legal/README.md) · [License](LICENSE) · [Disclaimer](DISCLAIMER.md)

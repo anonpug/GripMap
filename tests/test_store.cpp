@@ -18,6 +18,13 @@ static Kept some(int n) {
   k.best[kBraking].from_kmh = 98.2;
   k.best[kBraking].to_kmh = 35;
   k.best[kBraking].ms = 2400;
+  k.sessions = 2;
+  k.history[0].date = 20261223;
+  k.history[0].time = 1541;
+  k.history[0].minutes = 42;
+  k.history[0].trusted = 12;
+  k.history[0].g[kLeftTurn] = 0.412;
+  k.history[1].g[kLaunch] = 0.3 + n * 0.001;
   return k;
 }
 static std::string text(const Kept& k) {
@@ -50,11 +57,46 @@ int main() {
     Memory damaged(disk);
     CHECK(damaged.load(&fresh) == kDamaged && disk.files.count("gripmap.bad"));
     CHECK(damaged.save(some(2)));
-    const std::string newer = "gripmap 2\nwhatever\n";
+    const std::string newer = "gripmap 3\nwhatever\n";
     disk.files["gripmap.dat"].assign(newer.begin(), newer.end());
     Memory older(disk);
     CHECK(older.load(&fresh) == kNewer && !older.save(some(1)));
     CHECK(disk.files["gripmap.dat"].size() == newer.size());
+    // A damaged file that cannot be set aside is not written over.
+    disk.files["gripmap.dat"].resize(9);
+    disk.step = disk.stop = 0;
+    Memory stuck(disk);
+    CHECK(stuck.load(&fresh) == kUnreadable && !stuck.save(some(1)));
+    CHECK(disk.files["gripmap.dat"].size() == 9);
+  }
+  {
+    // What version 0.1 wrote, before there were sessions.
+    const char kOld[] =
+        "gripmap 1\nsettings 1 0 0 0\nchecks 1 1 0 1 -1\nbest 512 640 640 0\nbest 0 0 0 0\n"
+        "best 0 0 0 0\nbest 0 0 0 0\n";
+    std::string old = kOld;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < old.size(); ++i)
+      h = (h ^ static_cast<unsigned char>(old[i])) * 16777619u;
+    char end[20];
+    snprintf(end, sizeof(end), "end %08lx\n", static_cast<unsigned long>(h));
+    old += end;
+    Kept was;
+    CHECK(read_memory(old.data(), old.size(), &was) == kLoaded);
+    CHECK(was.settings.accent == 1 && was.best[kLeftTurn].g == 0.512 && !was.sessions);
+    // As much as there can be fits.
+    Kept full;
+    full.sessions = kHistory;
+    for (unsigned i = 0; i < kHistory; ++i) {
+      full.history[i].date = 20991231;
+      full.history[i].time = 2359;
+      full.history[i].minutes = 65535;
+      full.history[i].trusted = 15;
+      for (unsigned b = 0; b < kBests; ++b) full.history[i].g[b] = 1.999;
+    }
+    const std::string all = text(full);
+    CHECK(all.size() < kMemoryRoom && read_memory(all.data(), all.size(), &was) == kLoaded);
+    CHECK(was.sessions == kHistory && text(was) == all);
   }
   // The disk fails, or the power goes, at every step of a save: the old file or
   // the new one is there, whole.

@@ -4,6 +4,7 @@
 #define GRIP_UI_SCREENS_HPP
 
 #include "core/meter.hpp"
+#include "core/stamp.hpp"
 #include "core/standstill.hpp"
 #include "store/memory.hpp"
 #include "ui/view.hpp"
@@ -20,7 +21,7 @@ class Screens {
   Meter& meter() { return meter_; }
 
   /* Before keys and view(): whether the car moves, and the clock. */
-  void tick(uint64_t now, Motion motion, bool car_data);
+  void tick(uint64_t now, Motion motion, bool car_data, const Stamp& stamp = Stamp());
   void key(Key key);
   void tap(unsigned slot);
   bool closing() const { return closing_; }
@@ -34,27 +35,41 @@ class Screens {
   void save();
   const Best& all_time(unsigned kind) const { return kept_.best[kind]; }
   const Settings& settings() const { return kept_.settings; }
+  unsigned sessions() const { return kept_.sessions; }
+
+  /* For the phone's page, which shows the same. */
+  const Meter& meter() const { return meter_; }
+  void fill_gauges(ViewGauge* gauges, bool all_time) const;
+  void fill_test(View* v) const;
+  void fill_session(ViewSession* row, unsigned index) const;
+  void say_status(View* v) const;
+  Stamp stamp() const { return stamp_; }
 
  private:
   void go(PageKind page);
   unsigned slots() const;
   void press();
   void collect();
+  void turn_round();
+  void record();
   bool locked() const { return moving_; }
   double ring_g() const { return kept_.settings.ring ? 0.6 : 1.2; }
   void fill_live(View* v) const;
   void fill_best(View* v) const;
-  void fill_test(View* v) const;
+  void fill_history(View* v) const;
   void fill_settings(View* v) const;
   void say_speed(char* out, size_t room, double kmh) const;
-  void say_status(View* v) const;
 
   Meter meter_;
   Memory memory_;
   Kept kept_;
   double counted_[kBests];  // of this session's bests, what all time has seen
   uint32_t session_;
-  double side_;  // which way round the all-time turns were counted
+  double side_;        // which way round the all-time turns were counted
+  bool open_;          // the first of the history is the present session
+  uint64_t drove_at_;  // the last time the car moved in it
+  Stamp stamp_;
+  unsigned first_row_;
   uint64_t now_;
   Motion motion_;
   bool moving_;  // until the car is known to stand again

@@ -41,7 +41,7 @@ bool numbers(const char** at, const char* name, long* out, unsigned count, long 
 }  // namespace
 
 size_t write_memory(const Kept& k, char* out) {
-  int n = snprintf(out, kMemoryRoom, "gripmap 1\nsettings %d %d %d %d\nchecks %d %d %d %d %d\n",
+  int n = snprintf(out, kMemoryRoom, "gripmap 2\nsettings %d %d %d %d\nchecks %d %d %d %d %d\n",
                    k.settings.accent, k.settings.metric, k.settings.ring, k.settings.side,
                    k.calibration.forward, k.calibration.side, k.calibration.in_g ? 1 : 0,
                    k.calibration.forward_sign, k.calibration.side_sign);
@@ -49,6 +49,13 @@ size_t write_memory(const Kept& k, char* out) {
     n += snprintf(out + n, kMemoryRoom - static_cast<size_t>(n), "best %d %d %d %lu\n",
                   whole(k.best[i].g * 1000), whole(k.best[i].from_kmh * 10),
                   whole(k.best[i].to_kmh * 10), static_cast<unsigned long>(k.best[i].ms));
+  for (unsigned i = 0; i < k.sessions && i < kHistory; ++i) {
+    const Entry& e = k.history[i];
+    n += snprintf(out + n, kMemoryRoom - static_cast<size_t>(n),
+                  "session %lu %u %u %u %d %d %d %d\n", static_cast<unsigned long>(e.date), e.time,
+                  e.minutes, e.trusted, whole(e.g[0] * 1000), whole(e.g[1] * 1000),
+                  whole(e.g[2] * 1000), whole(e.g[3] * 1000));
+  }
   const unsigned long sum = digest(out, static_cast<size_t>(n));
   n += snprintf(out + n, kMemoryRoom - static_cast<size_t>(n), "end %08lx\n", sum);
   return static_cast<size_t>(n);
@@ -60,16 +67,16 @@ Loaded read_memory(const char* text, size_t size, Kept* kept) {
   memcpy(copy, text, size);
   copy[size] = 0;
   const long version = strtol(copy + 8, NULL, 10);
-  if (version > 1) return kNewer;
+  if (version > 2) return kNewer;
   const char* end = strstr(copy, "\nend ");
   char sum[16] = "";
   if (end)
     snprintf(sum, sizeof(sum), "end %08lx\n",
              static_cast<unsigned long>(digest(copy, static_cast<size_t>(++end - copy))));
-  if (version != 1 || strlen(copy) != size || !end || strcmp(end, sum)) return kDamaged;
+  if (version < 1 || strlen(copy) != size || !end || strcmp(end, sum)) return kDamaged;
   const char* at = strchr(copy, '\n') + 1;
   Kept k;
-  long v[5];
+  long v[8];
   if (!numbers(&at, "settings", v, 4, -1, kAccents - 1) || v[0] < 0 || v[1] < 0 || v[1] > 1 ||
       v[2] < 0 || v[2] > 1 || v[3] > 1)
     return kDamaged;
@@ -92,6 +99,18 @@ Loaded read_memory(const char* text, size_t size, Kept* kept) {
     k.best[i].to_kmh = static_cast<double>(v[2]) / 10;
     k.best[i].ms = static_cast<uint32_t>(v[3]);
   }
+  // Version 1 had no sessions.
+  while (version == 2 && at < end && k.sessions < kHistory) {
+    if (!numbers(&at, "session", v, 8, 0, 99991231) || v[1] > 2359 || v[1] % 100 > 59 ||
+        v[2] > 65535 || v[3] > 15)
+      return kDamaged;
+    Entry& e = k.history[k.sessions++];
+    e.date = static_cast<uint32_t>(v[0]);
+    e.time = static_cast<uint16_t>(v[1]);
+    e.minutes = static_cast<uint16_t>(v[2]);
+    e.trusted = static_cast<uint8_t>(v[3]);
+    for (unsigned i = 0; i < kBests; ++i) e.g[i] = static_cast<double>(v[4 + i]) / 1000;
+  }
   if (at != end) return kDamaged;
   *kept = k;
   return kLoaded;
@@ -105,7 +124,8 @@ Loaded Memory::load(Kept* kept) {
   if (got == kDiskError) return kUnreadable;
   Loaded out = kFirstRun;
   if (got == kDiskOk) out = read_memory(text, size, kept);
-  if (out == kDamaged) disk_.rename(kFile, kBad);
+  // It may hold something that can still be saved by hand: never written over.
+  if (out == kDamaged && disk_.rename(kFile, kBad) != kDiskOk) return kUnreadable;
   may_save_ = out != kNewer;
   return out;
 }

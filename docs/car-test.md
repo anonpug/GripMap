@@ -17,4 +17,7 @@ Nothing in this app has been checked in a car yet. Take photos only while parked
 5. While the car moves the buttons are grey. When it stops they come back within a second or two.
 6. Close the app and open it again: the all-time bests and the settings are still there.
 
+7. **Best**, then **History**: the drive is listed with the right date and time.
+8. In the NBT Manager phone app, **Grip Map → Phone page** shows the same bests, and under *Test* the same results as the car.
+
 With the package's debug log switched on, the log has a line every ten seconds with the raw readings, their rate, both checks and the slowest frame.

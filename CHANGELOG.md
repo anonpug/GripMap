@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 (not released)
+
+- **Grip outline:** a line around the strongest forces of the session in every direction.
+- **History:** the last 40 sessions with date, corner, braking, launch and length, under Best.
+- **Reset asks once more** before it ends a session.
+- **Phone page:** the bests, the sessions and what Test found, in the NBT Manager phone app. View only.
+- A reading that stops coming on the road is no longer shown as current.
+- Half a reading, or one worked out from the speed, is called that beside the number.
+- A damaged file that cannot be set aside is never written over.
+- While the display takes no frame, no button but BACK works.
+- Test tells left and right set by hand from a match with the GPS.
+- Reads the car's clock, for the dates.
+
 ## 0.1.1 (not released)
 
 - The left and right check copes with a GPS that lags by a few seconds.

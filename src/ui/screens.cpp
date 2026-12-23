@@ -43,12 +43,56 @@ ViewDot place(double side, double forward, double ring) {
   return d;
 }
 
+/* The outline of the strongest forces in all directions: the tightest string
+ * around them and the middle. Returns how many corners it has, at most
+ * Session::kWays + 1; 0 until there are forces in a few directions. */
+unsigned outline(const Session& s, double ring, ViewDot* out) {
+  ViewDot p[Session::kWays + 1];
+  unsigned n = 0;
+  for (unsigned i = 0; i < Session::kWays; ++i) {
+    const double g = s.reach(i), angle = 2 * M_PI * i / Session::kWays;
+    if (g > 0) p[n++] = place(g * cos(angle), g * sin(angle), ring);
+  }
+  if (n < 4) return 0;
+  const ViewDot middle = {0, 0};
+  p[n++] = middle;
+  for (unsigned i = 1; i < n; ++i)  // from left to right
+    for (unsigned k = i;
+         k > 0 && (p[k].x < p[k - 1].x || (p[k].x == p[k - 1].x && p[k].y < p[k - 1].y)); --k) {
+      const ViewDot swap = p[k];
+      p[k] = p[k - 1];
+      p[k - 1] = swap;
+    }
+  // Along the top and back along the bottom, leaving out what lies inside.
+  ViewDot hull[2 * (Session::kWays + 1) + 1];
+  unsigned h = 0;
+  for (int way = 0; way < 2; ++way) {
+    const unsigned from = h + 1;
+    for (unsigned i = 0; i < n; ++i) {
+      const ViewDot& q = p[way ? n - 1 - i : i];
+      while (h > from) {
+        const ViewDot &a = hull[h - 2], &b = hull[h - 1];
+        if ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) > 0) break;
+        --h;
+      }
+      hull[h++] = q;
+    }
+    --h;  // the other way begins with it
+  }
+  if (h < 3) return 0;
+  memcpy(out, hull, h * sizeof(hull[0]));
+  return h;
+}
+
 }  // namespace
 
 Screens::Screens(Disk& disk)
     : memory_(disk),
       session_(0),
       side_(1),
+      open_(false),
+      drove_at_(0),
+      first_row_(0),
       now_(0),
       motion_(kMotionUnknown),
       moving_(false),
@@ -77,30 +121,94 @@ Loaded Screens::start(bool load, uint64_t now) {
   return out;
 }
 
-void Screens::tick(uint64_t now, Motion motion, bool car_data) {
+void Screens::tick(uint64_t now, Motion motion, bool car_data, const Stamp& stamp) {
   now_ = now;
+  stamp_ = stamp;
   motion_ = motion;
   // A speed that stops coming while the car drives does not make it a parked one.
   if (motion != kMotionUnknown) moving_ = motion == kMoving;
   car_data_ = car_data;
   meter_.tick(now);
-  if (locked() && page_ != kLivePage) go(kLivePage);
+  if (locked()) {
+    drove_at_ = now;
+    sure_ = false;
+    if (page_ != kLivePage) go(kLivePage);
+  }
   collect();
+  record();
+}
+
+/* What was taken for a left turn was a right one, in every number kept. */
+void Screens::turn_round() {
+  side_ = meter_.side_factor();
+  const Best left = kept_.best[kLeftTurn];
+  kept_.best[kLeftTurn] = kept_.best[kRightTurn];
+  kept_.best[kRightTurn] = left;
+  for (unsigned i = 0; i < kept_.sessions; ++i) {
+    Entry& e = kept_.history[i];
+    const double g = e.g[kLeftTurn];
+    e.g[kLeftTurn] = e.g[kRightTurn];
+    e.g[kRightTurn] = g;
+    e.trusted =
+        static_cast<uint8_t>((e.trusted & 12) | (e.trusted & 1) << 1 | (e.trusted >> 1 & 1));
+  }
+  dirty_ = true;
+}
+
+/* The present session stands first in the history as soon as there is
+ * something to tell. */
+void Screens::record() {
+  const Session& s = meter_.session();
+  double most = 0;
+  for (unsigned i = 0; i < kBests; ++i) most = fmax(most, s.best(i).g);
+  if (most < 0.1) return;
+  if (!open_) {
+    if (kept_.sessions < kHistory) ++kept_.sessions;
+    for (unsigned i = kept_.sessions - 1; i > 0; --i) kept_.history[i] = kept_.history[i - 1];
+    kept_.history[0] = Entry();
+    open_ = dirty_ = true;
+  }
+  Entry& e = kept_.history[0];
+  if (!e.date && stamp_.date) e.date = stamp_.date, e.time = stamp_.time, dirty_ = true;
+  const uint64_t minutes = drove_at_ > s.began() ? (drove_at_ - s.began() + 30000) / 60000 : 0;
+  if (minutes != e.minutes && minutes < 65535)
+    e.minutes = static_cast<uint16_t>(minutes), dirty_ = true;
+  for (unsigned i = 0; i < kBests; ++i) {
+    const uint8_t bit = static_cast<uint8_t>(1 << i);
+    const uint8_t trusted =
+        static_cast<uint8_t>(meter_.trusted(i) ? e.trusted | bit : e.trusted & ~bit);
+    if (e.g[i] == s.best(i).g && e.trusted == trusted) continue;
+    e.g[i] = s.best(i).g;
+    e.trusted = trusted;
+    dirty_ = true;
+  }
 }
 
 /* The session's bests become all-time ones once their readings have passed the
  * checks. What was cleared does not come back by itself. */
 void Screens::collect() {
-  if (side_ != meter_.side_factor()) {
-    // The other way round: then so were the turns that already count.
-    side_ = meter_.side_factor();
-    const Best left = kept_.best[kLeftTurn];
-    kept_.best[kLeftTurn] = kept_.best[kRightTurn];
-    kept_.best[kRightTurn] = left;
+  const Calibration &a = kept_.calibration, &b = meter_.calibration();
+  if (side_ != meter_.side_factor()) turn_round();
+  if (a.in_g != b.in_g) {
+    // The unit was taken wrong: not one of the numbers stands for what it says.
+    for (unsigned i = 0; i < kBests; ++i) kept_.best[i] = Best();
+    kept_.sessions = 0;
+    open_ = false;
+    dirty_ = true;
+  } else if (a.forward_sign != b.forward_sign) {
+    kept_.best[kBraking] = kept_.best[kLaunch] = Best();
+    unsigned left = 0;
+    for (unsigned i = 0; i < kept_.sessions; ++i) {
+      Entry e = kept_.history[i];
+      e.g[kBraking] = e.g[kLaunch] = 0;
+      if (e.g[kLeftTurn] > 0 || e.g[kRightTurn] > 0) kept_.history[left++] = e;
+    }
+    kept_.sessions = left;
     dirty_ = true;
   }
   if (session_ != meter_.session().number()) {
     session_ = meter_.session().number();
+    open_ = false;
     memset(counted_, 0, sizeof(counted_));
   }
   for (unsigned i = 0; i < kBests; ++i) {
@@ -113,7 +221,6 @@ void Screens::collect() {
     all = b;
     dirty_ = true;
   }
-  const Calibration &a = kept_.calibration, &b = meter_.calibration();
   if (a.forward != b.forward || a.side != b.side || a.in_g != b.in_g ||
       a.forward_sign != b.forward_sign || a.side_sign != b.side_sign) {
     kept_.calibration = b;
@@ -128,13 +235,18 @@ void Screens::go(PageKind page) {
 }
 
 unsigned Screens::slots() const {
-  return page_ == kSettingsPage ? kSettingRows : page_ == kTestPage ? 2 : kButtons;
+  return page_ == kSettingsPage ? kSettingRows
+         : page_ == kTestPage   ? 2
+         : page_ == kBestPage   ? 5
+                                : 4;
 }
 
 void Screens::key(Key key) {
   if (key == kBackKey) {
     if (page_ == kLivePage)
       closing_ = true;
+    else if (page_ == kHistoryPage)
+      go(kBestPage);
     else
       go(kLivePage);
     return;
@@ -172,14 +284,19 @@ void Screens::tap(unsigned slot) {
 void Screens::press() {
   Settings& s = kept_.settings;
   if (page_ == kLivePage) {
-    if (focus_ == 0)
-      meter_.reset_session(now_);
+    if (focus_ == 0 && !sure_)
+      sure_ = true;  // asks once more
+    else if (focus_ == 0)
+      sure_ = false, meter_.reset_session(now_);
     else
       go(focus_ == 1 ? kBestPage : focus_ == 2 ? kTestPage : kSettingsPage);
   } else if (page_ == kBestPage) {
     if (focus_ < 2) {
       all_time_ = focus_ == 1;
-    } else if (focus_ == 3) {
+    } else if (focus_ == 2) {
+      first_row_ = 0;
+      go(kHistoryPage);
+    } else if (focus_ == 4) {
       go(kLivePage);
     } else if (!sure_) {
       sure_ = true;  // asks once more
@@ -192,6 +309,22 @@ void Screens::press() {
       } else {
         meter_.reset_session(now_);
       }
+    }
+  } else if (page_ == kHistoryPage) {
+    if (focus_ == 0) {
+      first_row_ -= first_row_ ? kHistoryRows : 0;
+    } else if (focus_ == 1) {
+      if (first_row_ + kHistoryRows < kept_.sessions) first_row_ += kHistoryRows;
+    } else if (focus_ == 3) {
+      go(kBestPage);
+    } else if (!sure_) {
+      sure_ = true;
+    } else {
+      // The present session goes on.
+      sure_ = false;
+      kept_.sessions = open_ ? 1 : 0;
+      first_row_ = 0;
+      dirty_ = true;
     }
   } else if (page_ == kTestPage) {
     if (focus_ == 1) {
@@ -255,10 +388,15 @@ void Screens::say_status(View* v) const {
   } else if (failed_) {
     say(v->status, "Bests could not be saved");
     v->status_tone = kBad;
+  } else if (!memory_.may_save()) {
+    say(v->status, "Bests are not kept: see the log");
+    v->status_tone = kBad;
+  } else if (meter_.forward_from_speed()) {
+    say(v->status, "No forward reading: rough");
+    v->status_tone = kWarn;
   } else if (c.forward != kMatches || !meter_.side_known()) {
-    say(v->status, meter_.forward_from_speed()                   ? "No forward reading: rough"
-                   : c.forward == kNoMatch || c.side == kNoMatch ? "Readings do not add up"
-                                                                 : "Checking the readings");
+    say(v->status, c.forward == kNoMatch || c.side == kNoMatch ? "Readings do not add up"
+                                                               : "Checking the readings");
     v->status_tone = kWarn;
   } else {
     say(v->status, locked() ? "Recording" : "Ready");
@@ -268,9 +406,11 @@ void Screens::say_status(View* v) const {
 
 void Screens::fill_live(View* v) const {
   static const char* const kNames[] = {"Reset", "Best", "Test", "Settings"};
-  for (unsigned i = 0; i < kButtons; ++i) say(v->buttons[i], kNames[i]);
-  v->button_count = kButtons;
-  say(v->footer, "Closed course use. Buttons lock while moving.");
+  for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
+  if (sure_) say(v->buttons[0], "Press again");
+  v->button_count = 4;
+  say(v->footer, sure_ ? "This ends the session and starts a new one."
+                       : "Closed course use. Buttons lock while moving.");
 
   ViewLive& l = v->live;
   const double ring = ring_g();
@@ -297,6 +437,13 @@ void Screens::fill_live(View* v) const {
                  what);
       }
     }
+    // Half of it is missing or a guess: say so, whatever the number.
+    if (!m.has_side)
+      say(l.more, "sideways is not sent");
+    else if (!m.has_forward)
+      say(l.more, "forward is not sent");
+    else if (m.rough)
+      say(l.more, "forward is a guess");
   } else {
     say(l.total, "-");
     say(l.word, "No reading");
@@ -309,23 +456,24 @@ void Screens::fill_live(View* v) const {
     l.trail[i] = place(s.trail(i).side, s.trail(i).forward, ring);
   for (unsigned i = 0; i < kBests; ++i) {
     const double g = s.best(i).g;
-    l.fill[i] = thousandths(g / ring);
+    l.fill[i] = g < 0.005 ? 0 : thousandths(g / ring);
     l.mark[i] = l.fill[i];
-    if (g > 0) {
+    if (l.fill[i] > 0) {
       say_g(l.best[i], sizeof(l.best[i]), g);
       strcat(l.best[i], " g");
     } else {
       say(l.best[i], "-");
     }
   }
+  l.outline_count = static_cast<uint16_t>(outline(s, ring, l.outline));
   say(l.ring, kept_.settings.ring ? "0.6 g" : "1.2 g");
 }
 
 void Screens::fill_best(View* v) const {
-  static const char* const kNames[] = {"Session", "All time", "Clear", "Back"};
-  for (unsigned i = 0; i < kButtons; ++i) say(v->buttons[i], kNames[i]);
-  if (sure_) say(v->buttons[2], "Press again");
-  v->button_count = kButtons;
+  static const char* const kNames[] = {"Session", "All time", "History", "Clear", "Back"};
+  for (unsigned i = 0; i < 5; ++i) say(v->buttons[i], kNames[i]);
+  if (sure_) say(v->buttons[3], "Press again");
+  v->button_count = 5;
   v->chosen = all_time_ ? 1 : 0;
 
   const Session& s = meter_.session();
@@ -341,17 +489,22 @@ void Screens::fill_best(View* v) const {
   say(v->status, all_time_ ? "Best of all time" : "Best of this session");
   v->status_tone = kMuted;
 
+  fill_gauges(v->gauges, all_time_);
+}
+
+void Screens::fill_gauges(ViewGauge* gauges, bool all_time) const {
+  const Session& s = meter_.session();
   const Best* b[kBests];
-  for (unsigned i = 0; i < kBests; ++i) b[i] = all_time_ ? &kept_.best[i] : &s.best(i);
+  for (unsigned i = 0; i < kBests; ++i) b[i] = all_time ? &kept_.best[i] : &s.best(i);
   const unsigned corner = b[kRightTurn]->g > b[kLeftTurn]->g ? kRightTurn : kLeftTurn;
   const unsigned kinds[3] = {corner, kBraking, kLaunch};
   static const char* const kTitles[3] = {"BEST CORNER", "HARDEST BRAKING", "BEST LAUNCH"};
   for (unsigned i = 0; i < 3; ++i) {
-    ViewGauge& g = v->gauges[i];
+    ViewGauge& g = gauges[i];
     const Best& best = *b[kinds[i]];
     say(g.title, kTitles[i]);
     g.warm = i > 0;
-    if (best.g <= 0) {
+    if (best.g < 0.005) {
       say(g.value, "-");
       say(g.line[0], "Nothing yet");
       continue;
@@ -373,6 +526,58 @@ void Screens::fill_best(View* v) const {
       snprintf(g.line[1], sizeof(g.line[1]), "in %s", time);
     }
   }
+}
+
+void Screens::fill_session(ViewSession* row, unsigned index) const {
+  const Entry& e = kept_.history[index];
+  Stamp at;
+  at.date = e.date, at.time = e.time;
+  if (index == 0 && open_)
+    say(row->when, "This session");
+  else
+    say_stamp(row->when, sizeof(row->when), at, kept_.settings.metric != 0);
+  const unsigned corner = e.g[kRightTurn] > e.g[kLeftTurn] ? kRightTurn : kLeftTurn;
+  const unsigned kinds[3] = {corner, kBraking, kLaunch};
+  char g[3][8];
+  for (unsigned i = 0; i < 3; ++i) {
+    row->checked[i] = e.g[kinds[i]] <= 0 || (e.trusted >> kinds[i] & 1);
+    if (e.g[kinds[i]] > 0)
+      say_g(g[i], sizeof(g[i]), e.g[kinds[i]]);
+    else
+      say(g[i], "-");
+  }
+  snprintf(row->corner, sizeof(row->corner), "%s%s", g[0],
+           e.g[corner] <= 0       ? ""
+           : corner == kRightTurn ? " R"
+                                  : " L");
+  say(row->braking, g[1]);
+  say(row->launch, g[2]);
+  snprintf(row->minutes, sizeof(row->minutes), "%u min", e.minutes);
+}
+
+void Screens::fill_history(View* v) const {
+  static const char* const kNames[] = {"Newer", "Older", "Clear", "Back"};
+  for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
+  if (sure_) say(v->buttons[2], "Press again");
+  v->button_count = 4;
+  bool all = true;
+  for (unsigned i = first_row_; i < kept_.sessions && v->row_count < kHistoryRows; ++i) {
+    ViewSession& row = v->rows[v->row_count++];
+    fill_session(&row, i);
+    all = all && row.checked[0] && row.checked[1] && row.checked[2];
+  }
+  if (sure_)
+    say(v->footer, "This clears all sessions but the present one.");
+  else if (!all)
+    say(v->footer, "Yellow: the readings had not passed the checks.");
+  else
+    say(v->footer, "Strongest forces of each session, in g.");
+  if (kept_.sessions)
+    snprintf(v->status, sizeof(v->status), "%u to %u of %u", first_row_ + 1,
+             first_row_ + v->row_count, kept_.sessions);
+  else
+    say(v->status, "History");
+  v->status_tone = kMuted;
 }
 
 void Screens::fill_test(View* v) const {
@@ -446,9 +651,12 @@ void Screens::fill_test(View* v) const {
   v->checks[2].tone = unit ? kGood : kWarn;
   const bool all = c.forward == kMatches && meter_.side_known();
   say(v->note,
-      all ? "The readings agree with the speed and the GPS. Bests now count for all time."
-          : "Drive a normal trip with Grip Map open: a few stops and a few turns. Then park and "
-            "look here again.");
+      all && c.side == kMatches
+          ? "The readings agree with the speed and the GPS. Bests now count for all time."
+      : all ? "Gas and brake agree with the speed. Left and right are as you set them. Bests now "
+              "count for all time."
+            : "Drive a normal trip with Grip Map open: a few stops and a few turns. Then park and "
+              "look here again.");
 }
 
 void Screens::fill_settings(View* v) const {
@@ -502,6 +710,9 @@ bool Screens::refresh() {
       break;
     case kSettingsPage:
       fill_settings(&v);
+      break;
+    case kHistoryPage:
+      fill_history(&v);
       break;
   }
   if (!memcmp(&v, &view_, sizeof(v))) return false;

@@ -3,21 +3,21 @@
 # line); `make package` adds the version, sequence, key, output, payload and
 # the notices of everything in it (--assets, which the catalog refuses here).
 # The payload is a module built with the NBT toolchain, run by NBT Manager's
-# nbt-runner. It reads three values of the car: its acceleration, its speed and
-# the GPS's heading (navigation.GPSExtendedInfo holds no position). It sends
-# the car nothing.
+# nbt-runner. It reads four values of the car: its acceleration, its speed, the
+# GPS's heading (navigation.GPSExtendedInfo holds no position) and its clock.
+# It sends the car nothing. The phone's page only shows what it holds.
 --app
 gripmap
 --compat
 nbt_6.5_armv7
 --bridge
-1.10
+1.11
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,live-settings,gamepad,touch,car-data
+status,live-settings,gamepad,touch,car-data,companion
 --bridge-cds
-driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo
+driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo,vehicle.time
 --setting
 debug_log|Debug log|off|off,on
 --property

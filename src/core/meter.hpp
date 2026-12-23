@@ -133,6 +133,7 @@ struct TrailPoint {
 class Session {
  public:
   static const unsigned kTrail = 240;
+  static const unsigned kWays = 36;  // directions of the outline
   Session() : number_(0) { reset(0); }
   void reset(uint64_t now);
   void add(const Moment& m);
@@ -143,6 +144,9 @@ class Session {
   unsigned trail_count() const { return count_; }
   /* 0 is the oldest. */
   const TrailPoint& trail(unsigned i) const { return trail_[(first_ + i) % kTrail]; }
+  /* The strongest force so far in each direction, side first and then round by
+   * way of forward; 0 where the car has not been. */
+  double reach(unsigned way) const { return reach_[way]; }
   uint64_t began() const { return began_; }
   /* Another one with each reset. */
   uint32_t number() const { return number_; }
@@ -167,6 +171,7 @@ class Session {
   double kmh_;
   uint64_t began_, stood_at_;
   uint32_t number_;
+  double reach_[kWays];
   bool stood_;
 };
 

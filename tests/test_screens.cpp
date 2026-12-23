@@ -11,12 +11,13 @@ struct Bench {
   Screens s;
   Drive d;
   Motion motion;
+  Stamp stamp;
   Bench() : s(disk), motion(kStandingStill) {
     s.start(true, d.now);
     pass();
   }
   const View& pass() {
-    s.tick(d.now, motion, true);
+    s.tick(d.now, motion, true, stamp);
     s.refresh();
     return s.view();
   }
@@ -89,12 +90,12 @@ int main() {
   b.key(kPress);
   CHECK(v.chosen == 1 && is(v.gauges[1].value, "0.40"));
   // Clearing asks once more, and a turn takes it back.
-  b.key(kTurnRight);
+  b.key(kTurnRight, 2);
   b.key(kPress);
-  CHECK(is(v.buttons[2], "Press again"));
+  CHECK(is(v.buttons[3], "Press again"));
   b.key(kTurnLeft);
   b.key(kTurnRight);
-  CHECK(is(v.buttons[2], "Clear") && b.s.all_time(kBraking).g > 0);
+  CHECK(is(v.buttons[3], "Clear") && b.s.all_time(kBraking).g > 0);
   b.key(kPress, 2);
   CHECK(b.s.all_time(kBraking).g == 0 && is(v.gauges[1].value, "-"));
   b.pass();
@@ -145,6 +146,95 @@ int main() {
   CHECK(!b.s.refresh());  // nothing new: nothing to draw
   b.key(kBackKey);
   CHECK(b.s.closing());
+
+  // Reset asks once more; turning away or driving off takes it back.
+  Bench z;
+  z.drive(4);
+  z.key(kPress);
+  CHECK(is(z.s.view().buttons[0], "Press again") && z.s.meter().session().best(kBraking).g > 0);
+  z.key(kTurnRight);
+  z.key(kTurnLeft);
+  CHECK(is(z.s.view().buttons[0], "Reset"));
+  z.key(kPress);
+  z.motion = kMoving;
+  z.pass();
+  z.motion = kStandingStill;
+  z.pass();
+  CHECK(is(z.s.view().buttons[0], "Reset") && z.s.meter().session().best(kBraking).g > 0);
+  CHECK(z.s.view().live.outline_count >= 4);
+  CHECK(z.s.sessions() == 1);
+  z.key(kPress, 2);
+  CHECK(z.s.meter().session().best(kBraking).g == 0 && z.s.view().live.outline_count == 0);
+  CHECK(z.s.sessions() == 1);  // over, and nothing new yet
+
+  // The history: one more with each drive, dated, the newest first.
+  for (int i = 0; i < 6; ++i) {
+    z.stamp.date = 20261224u + static_cast<unsigned>(i);
+    z.stamp.time = 905;
+    z.drive(1);
+    z.key(kPress, 2);
+  }
+  CHECK(z.s.sessions() == 7);
+  z.drive(1);
+  z.key(kTurnRight);
+  z.key(kPress);
+  z.key(kTurnRight, 2);
+  z.key(kPress);
+  const View& h = z.s.view();
+  CHECK(h.page == kHistoryPage && h.row_count == 5 && is(h.status, "1 to 5 of 8"));
+  CHECK(is(h.rows[0].when, "This session") && is(h.rows[1].when, "12/29/2026 9:05 AM"));
+  CHECK(!strncmp(h.rows[1].corner, "0.3", 3) && strlen(h.rows[1].corner) == 6);
+  CHECK(h.rows[1].checked[0] && h.rows[1].checked[1] && is(h.rows[1].minutes, "1 min"));
+  z.key(kTurnRight);
+  z.key(kPress, 3);  // Older, as far as it goes
+  CHECK(h.row_count == 3 && is(h.status, "6 to 8 of 8") && is(h.rows[2].when, "Date not known"));
+  z.save();
+  Screens later(z.disk);
+  CHECK(later.start(true, 5000) == kLoaded && later.sessions() == 8);
+  z.key(kTurnRight);
+  z.key(kPress);
+  CHECK(is(h.buttons[2], "Press again") && z.s.sessions() == 8);
+  z.key(kPress);
+  CHECK(z.s.sessions() == 1 && h.row_count == 1 && is(h.rows[0].when, "This session"));
+  z.key(kBackKey);
+  CHECK(h.page == kBestPage);
+  // No more than there is room for.
+  z.key(kBackKey);
+  for (int i = 0; i < 45; ++i) z.drive(1), z.s.meter().reset_session(z.d.now);
+  CHECK(z.s.sessions() == kHistory);
+
+  // A unit that was taken wrong takes its numbers with it.
+  Bench u;
+  u.d.scale = 1 / kGravity;  // it sends g; at first m/s2 is assumed
+  u.d.go(u.s.meter(), 0, 0, 3);
+  u.d.go(u.s.meter(), 1.5, 0, 2);
+  u.d.go(u.s.meter(), -1.5, 0, 1.5);
+  u.pass();
+  const unsigned before = u.s.sessions();
+  u.drive(4);
+  CHECK(u.s.meter().calibration().in_g && before == 1 && u.s.sessions() == 1);
+  CHECK(u.s.all_time(kBraking).g > 0.3 && u.s.all_time(kBraking).g < 0.6);
+
+  // Left and right set by hand is not called a match with the GPS.
+  Bench y;
+  y.d.has_gps = false;
+  y.drive(4);
+  y.key(kOptionKey);
+  y.key(kTurnRight, 3);
+  y.key(kPress);
+  y.key(kBackKey);
+  y.key(kTurnRight, 2);
+  y.key(kPress);
+  CHECK(y.s.view().page == kTestPage && is(y.s.view().checks[1].value, "set by you"));
+  CHECK(!strstr(y.s.view().note, "GPS") && strstr(y.s.view().note, "as you set them"));
+
+  // Half a reading is called that.
+  Bench x;
+  x.d.now += 1000;
+  x.s.meter().accel("{\"acceleration\":{\"lateral\":-3.00,\"longitudinal\":65535.00}}", 1, x.d.now);
+  CHECK(is(x.pass().live.more, "forward is not sent"));
+  x.s.meter().accel("{\"acceleration\":{\"lateral\":65535.00,\"longitudinal\":3.00}}", 2, x.d.now);
+  CHECK(is(x.pass().live.more, "sideways is not sent"));
 
   // Swapped sides swap the all-time turns too, there and back.
   Bench w;
@@ -201,7 +291,7 @@ int main() {
       r.motion = static_cast<Motion>((seed >> 20) % 3);
     r.d.now += 50;
     const View& w = r.pass();
-    CHECK(w.focus >= -1 && w.focus < 6 && w.page <= kSettingsPage);
+    CHECK(w.focus >= -1 && w.focus < 6 && w.page <= kHistoryPage);
     CHECK(!w.locked || w.page == kLivePage);
   }
   printf("test_screens: %u checks passed\n", checks_made);

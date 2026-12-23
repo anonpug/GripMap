@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "check.hpp"
+#include "core/stamp.hpp"
 #include "core/standstill.hpp"
 #include "drive.hpp"
 #include "trip.hpp"
@@ -160,10 +161,15 @@ static void freshness() {
   CHECK(!m.now(1000, &at) && m.feed().heard && !m.feed().updates);
   m.accel("{\"acceleration\":{\"lateral\":-1.00,\"longitudinal\":0.00}}", 2, 1100);
   CHECK(m.now(1100, &at) && near(at.side, 1 / kGravity, 0.001));
-  // Unchanged is not sent again: current as long as the speed comes.
-  for (uint64_t t = 2000; t < 20000; t += 1000) m.speed("{\"speedActual\":50}", t, t);
-  CHECK(m.now(20000, &at));
-  CHECK(!m.now(22500, &at));
+  // On the road a reading that stays the same is one that has stopped coming.
+  for (uint64_t t = 2000; t < 20000; t += 1000) {
+    m.speed("{\"speedActual\":50}", t, t);
+    CHECK(m.now(t, &at) == (t <= 6100));
+  }
+  // Parked it may stand still: current as long as the speed comes.
+  for (uint64_t t = 20000; t < 40000; t += 1000) m.speed("{\"speedActual\":0}", t, t);
+  CHECK(m.now(40000, &at));
+  CHECK(!m.now(42500, &at));
   m.interrupt();
   CHECK(!m.now(19000, &at));
 
@@ -285,6 +291,63 @@ static void pauses() {
   CHECK(n.checker().speed_changes() == 0);
 }
 
+/* What stopped coming on the road is not taken for a force that goes on. */
+static void silence() {
+  Meter m;
+  uint64_t sequence = 1;
+  m.speed("{\"speedActual\":50}", ++sequence, 1000);
+  m.accel("{\"acceleration\":{\"lateral\":-1.00,\"longitudinal\":1.00}}", 1, 1000);
+  for (uint64_t t = 2000; t < 200000; t += 1000) {
+    char text[40];
+    snprintf(text, sizeof(text), "{\"speedActual\":%d}", t / 10000 % 2 ? 50 : 90);
+    m.speed(text, ++sequence, t);
+  }
+  CHECK(m.checker().speed_changes() <= 1);
+}
+
+/* The outline has what two readings in a row agree on, in its direction. */
+static void outline() {
+  Meter m;
+  Drive d;
+  d.noise = 0;
+  d.go(m, 0.4, 0, 6);
+  d.go(m, 0, 0.6, 4);
+  d.go(m, -0.5, 0, 1);
+  const Session& s = m.session();
+  CHECK(near(s.reach(0), 0.6, 0.01));                       // right
+  CHECK(near(s.reach(Session::kWays / 4), 0.4, 0.01));      // gas
+  CHECK(near(s.reach(Session::kWays * 3 / 4), 0.5, 0.01));  // brake
+  CHECK(s.reach(Session::kWays / 2) == 0);                  // no left turn
+  m.accel("{\"acceleration\":{\"lateral\":15.00,\"longitudinal\":0.00}}", 900001, d.now);
+  CHECK(s.reach(Session::kWays / 2) < 0.05 && near(s.reach(0), 0.6, 0.01));  // one odd value
+  m.reset_session(d.now);
+  CHECK(s.reach(0) == 0);
+}
+
+static void clock() {
+  CarClock c;
+  char text[40];
+  const char* const kTime =
+      "{\"time\":{\"hour\":15,\"minute\":41,\"second\":9,\"date\":23,\"month\":12,\"weekday\":3,"
+      "\"year\":2026}}";
+  CHECK(!c.now(1000).date);
+  c.sample(kTime, 1, 1000);
+  CHECK(c.now(2000).date == 20261223 && c.now(2000).time == 1541);
+  say_stamp(text, sizeof(text), c.now(2000), false);
+  CHECK(!strcmp(text, "12/23/2026 3:41 PM"));
+  say_stamp(text, sizeof(text), c.now(2000), true);
+  CHECK(!strcmp(text, "23.12.2026 15:41"));
+  c.sample(kTime, 1, 50000);  // left behind: not new
+  CHECK(!c.now(70000).date);
+  c.sample("{\"time\":{\"hour\":0,\"minute\":5,\"second\":9,\"date\":1,\"month\":1,\"year\":2000}}",
+           2, 71000);
+  CHECK(!c.now(71000).date);
+  Stamp midnight;
+  midnight.date = 20260101;
+  say_stamp(text, sizeof(text), midnight, false);
+  CHECK(!strcmp(text, "01/01/2026 12:00 AM"));
+}
+
 /* A direction that turns out wrong is put right. */
 static void second_thoughts() {
   Meter m;
@@ -314,6 +377,9 @@ int main() {
   trouble();
   backwards();
   pauses();
+  silence();
+  outline();
+  clock();
   second_thoughts();
   Standstill s;
   s.sample("{\"speedActual\":0}", 1, 1000);

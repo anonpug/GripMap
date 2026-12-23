@@ -38,7 +38,7 @@ include $(NBT_SDK_DIR)/nbt-sdk.mk
 stamp = $(OBJ_DIR)/$(1).stamp
 
 CORE_SRC := $(wildcard src/core/*.cpp src/store/*.cpp) src/ui/screens.cpp
-APP_SRC := $(CORE_SRC) src/ui/paint.cpp src/main.cpp
+APP_SRC := $(CORE_SRC) src/ui/paint.cpp src/app/phone.cpp src/main.cpp
 UNIT_TESTS := test_meter test_store test_screens
 DESK := $(UNIT_TESTS)
 

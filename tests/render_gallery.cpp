@@ -79,11 +79,32 @@ static void lap(Drive& d, Meter& m, double* at) {
     ease(d, m, at, kLap[i][0], kLap[i][1], kLap[i][2]);
 }
 
+static void put(FakeDisk& disk, const Kept& kept) {
+  char text[kMemoryRoom];
+  const size_t size = write_memory(kept, text);
+  disk.files["gripmap.dat"].assign(text, text + size);
+}
+
 static void all(const char* dir, int width, int height) {
   Shots s(dir, width, height);
   FakeDisk disk;
   Screens a(disk);
   Drive d;
+  Kept past;
+  static const double kPast[7][5] = {{.91, .64, .88, .41, 15}, {.52, .58, .62, .37, 15},
+                                     {.83, .79, .97, .52, 15}, {.44, .39, .55, 0, 15},
+                                     {.61, .72, .7, .45, 15},  {.31, .33, .42, .28, 0},
+                                     {.36, .3, .4, .25, 0}};
+  past.sessions = 7;
+  for (unsigned i = 0; i < 7; ++i) {
+    Entry& e = past.history[i];
+    e.date = 20261222 - i * 3;
+    e.time = static_cast<uint16_t>(1741 - i * 105);
+    e.minutes = static_cast<uint16_t>(24 + i * 17 % 40);
+    for (unsigned k = 0; k < kBests; ++k) e.g[k] = kPast[i][k];
+    e.trusted = static_cast<uint8_t>(kPast[i][4]);
+  }
+  put(disk, past);
   a.start(true, d.now);
   a.tick(d.now, kMotionUnknown, true);
   s.take(a, "waiting");
@@ -112,9 +133,17 @@ static void all(const char* dir, int width, int height) {
   a.key(kTurnRight), a.key(kPress);
   s.take(a, "best");
   a.key(kTurnRight), a.key(kPress);
-  a.key(kTurnRight), a.key(kPress);
+  a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
   s.take(a, "best-clear");
-  a.key(kBackKey), a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
+  a.key(kTurnLeft), a.key(kPress);
+  s.take(a, "history");
+  a.key(kTurnRight), a.key(kPress);
+  s.take(a, "history-older");
+  a.key(kTurnRight), a.key(kPress);
+  s.take(a, "history-clear");
+  a.key(kBackKey), a.key(kBackKey), a.key(kPress);
+  s.take(a, "live-reset");
+  a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
   s.take(a, "test");
   a.key(kOptionKey);
   for (unsigned i = 0; i < kSettingRows; ++i) {
@@ -138,9 +167,14 @@ static void all(const char* dir, int width, int height) {
     wide.best[i].ms = 88800;
   }
   Memory(other).load(&wide);
-  char text[kMemoryRoom];
-  const size_t size = write_memory(wide, text);
-  other.files["gripmap.dat"].assign(text, text + size);
+  wide.sessions = kHistory;
+  for (unsigned i = 0; i < kHistory; ++i) {
+    wide.history[i].date = 20281228;
+    wide.history[i].time = 2048;
+    wide.history[i].minutes = 48888;
+    for (unsigned k = 0; k < kBests; ++k) wide.history[i].g[k] = 1.99;
+  }
+  put(other, wide);
   Screens w(other);
   CHECK(w.start(true, 0) == kLoaded);
   for (uint64_t i = 1; i < 4; ++i) {
@@ -152,8 +186,25 @@ static void all(const char* dir, int width, int height) {
   s.take(w, "wide-live");
   w.key(kTurnRight), w.key(kPress), w.key(kTurnRight), w.key(kPress);
   s.take(w, "wide-best");
+  w.key(kTurnRight), w.key(kPress);
+  s.take(w, "wide-history");
+  w.key(kBackKey);
   w.key(kBackKey), w.key(kTurnRight), w.key(kTurnRight), w.key(kPress);
   s.take(w, "wide-test");
+
+  // Half a reading, and one that needs the speed.
+  FakeDisk third;
+  Screens h(third);
+  h.start(true, 0);
+  h.meter().accel("{\"acceleration\":{\"lateral\":65535.00,\"longitudinal\":3.00}}", 1, 100);
+  h.tick(200, kStandingStill, true);
+  s.take(h, "half");
+  Drive e;
+  e.sends_forward = false;
+  e.go(h.meter(), 0, 0, 3);
+  e.go(h.meter(), 0.4, 0, 5);
+  h.tick(e.now, kMoving, true);
+  s.take(h, "rough");
 }
 
 int main(int argc, char** argv) {

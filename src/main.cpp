@@ -5,7 +5,9 @@
 #include <string.h>
 #include <time.h>
 
+#include "app/phone.hpp"
 #include "app/repaint.hpp"
+#include "core/stamp.hpp"
 #include "core/standstill.hpp"
 #include "nbt/app/car_data.hpp"
 #include "nbt/app/clock.hpp"
@@ -76,7 +78,9 @@ class App {
         window_(window),
         screens_(disk),
         granted_(false),
+        phone_failed_(false),
         due_(true),
+        gave_up_(false),
         drawn_at_(0),
         slowest_(0),
         told_(grip::kMotionUnknown),
@@ -92,6 +96,7 @@ class App {
       log_info("memory: %s", kNames[loaded]);
       granted_ = car_.init();
       log_info("car data %s", granted_ ? "available" : "not granted");
+      log_info("phone page %s", phone_.start() ? "on" : "off");
     }
     screens_.tick(now, grip::kMotionUnknown, granted_ || !load);
     screens_.refresh();
@@ -108,6 +113,8 @@ class App {
 
  private:
   void look(uint64_t now);
+  void show(uint64_t now);
+  void tell_phone(uint64_t now);
   void report(uint64_t now);
   void save();
 
@@ -117,7 +124,9 @@ class App {
   grip::Painter painter_;
   nbt::app::CarData car_;
   grip::Standstill still_;
-  bool granted_, due_;
+  grip::CarClock clock_;
+  grip::Phone phone_;
+  bool granted_, phone_failed_, due_, gave_up_;
   uint64_t drawn_at_, slowest_;
   grip::Motion told_;
   grip::RefusedFrames refused_;
@@ -136,6 +145,27 @@ void App::look(uint64_t now) {
   }
   if (car_.read("navigation.GPSExtendedInfo", value, sizeof(value), &sequence))
     meter.heading(value, sequence, now);
+  if (car_.read("vehicle.time", value, sizeof(value), &sequence))
+    clock_.sample(value, sequence, now);
+}
+
+/* What is due goes on the screen, unless the display is refusing frames and it
+ * is not yet time to ask it again. */
+void App::show(uint64_t now) {
+  if (refused_.waiting() ? !refused_.due(now) : !due_) return;
+  if (draw(now)) {
+    refused_.shown();
+  } else if (!refused_.wait(now)) {
+    log_info("the display refuses every frame: closing");
+    lifecycle_.request_stop();
+    gave_up_ = true;
+  }
+}
+
+void App::tell_phone(uint64_t now) {
+  const bool failed = !phone_.update(screens_, now);
+  if (failed && !phone_failed_) log_info("the phone page could not be written");
+  phone_failed_ = failed;
 }
 
 /* For a test in the car, with the package's debug log switched on. */
@@ -174,6 +204,7 @@ int App::run() {
     const bool shown = lifecycle_.consume_show_requested();
     if (shown || now - passed > kGapMs) {
       still_.forget();
+      clock_.forget();
       screens_.meter().interrupt();
       due_ = true;
     }
@@ -184,7 +215,7 @@ int App::run() {
     const grip::Motion motion = still_.motion(now);
     if (motion != told_) log_debug("motion: %d", static_cast<int>(motion));
     told_ = motion;
-    screens_.tick(now, motion, granted_);
+    screens_.tick(now, motion, granted_, clock_.now(now));
     bool input_came = false;
     for (nbt::ui::NavEvent event; window_.next(now, &event);) {
       input_came = true;
@@ -194,6 +225,14 @@ int App::run() {
         lifecycle_.request_stop();
         break;
       }
+      // A press means what is on the screen. Something newer is shown first, and
+      // while the display takes no frame only BACK works.
+      if (event.key == nbt::ui::kNavSelect || event.key == nbt::ui::kNavTap ||
+          event.key == nbt::ui::kNavHold) {
+        due_ = screens_.refresh() || due_;
+        if (!refused_.waiting()) show(now);
+      }
+      if (refused_.waiting() && event.key != nbt::ui::kNavBack) continue;
       if (event.key == nbt::ui::kNavTap || event.key == nbt::ui::kNavHold) {
         const int slot = grip::Painter::hit(screens_.view(), window_.width(), window_.height(),
                                             event.x, event.y);
@@ -211,14 +250,9 @@ int App::run() {
 
     // What the knob did shows at once, what the car does ten times a second.
     if (input_came || now - drawn_at_ >= kFrameMs) due_ = screens_.refresh() || due_;
-    if (refused_.waiting() ? refused_.due(now) : due_) {
-      if (draw(now)) {
-        refused_.shown();
-      } else if (!refused_.wait(now)) {
-        log_info("the display refuses every frame: closing");
-        break;
-      }
-    }
+    show(now);
+    if (lifecycle_.stopping()) break;
+    tell_phone(now);
     if (screens_.wants_save(false)) {
       save();
       passed = monotonic_ms();
@@ -236,7 +270,7 @@ int App::run() {
     }
   }
   if (screens_.wants_save(true)) save();
-  return refused_.waiting() ? 1 : 0;
+  return gave_up_ ? 1 : 0;
 }
 
 }  // namespace

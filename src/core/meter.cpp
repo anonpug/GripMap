@@ -18,9 +18,10 @@ const uint64_t kRestMs = 2500;        // a turn is over when the heading rests t
 const double kRest = 4 * M_PI / 180;  // ... within this much
 const uint64_t kLongestTurnMs = 40000;
 const double kLeastTurnSpeed = 10 / 3.6;
-const double kMostRaw = 30;            // iDrive says "no value" with 65535
-const double kMostG = 2;               // a road car's tyres hold less: a glitch
-const uint64_t kPairMs = 2500;         // two readings further apart are no pair
+const double kMostRaw = 30;     // iDrive says "no value" with 65535
+const double kMostG = 2;        // a road car's tyres hold less: a glitch
+const uint64_t kPairMs = 2500;  // two readings further apart are no pair
+const uint64_t kSilentMs = 5000;
 const double kJump = 60 * M_PI / 180;  // in a second no car turns that far: the GPS was lost
 const double kMoving = 5;              // km/h: below it bumps and doors count for nothing
 
@@ -210,6 +211,7 @@ Verdict Checker::side(bool* in_g, int8_t* sign) const {
 void Session::reset(uint64_t now) {
   for (unsigned i = 0; i < kBests; ++i) best_[i] = Best();
   memset(runs_, 0, sizeof(runs_));
+  memset(reach_, 0, sizeof(reach_));
   first_ = count_ = 0;
   has_last_ = has_speed_ = stood_ = false;
   memset(&last_, 0, sizeof(last_));
@@ -297,6 +299,16 @@ void Session::add(const Moment& m) {
         best_[kind].g = g;
         best_[kind].from_kmh = best_[kind].to_kmh = kmh_;
       }
+    }
+  }
+  if (pair && moving && m.has_side && m.has_forward && last_.has_side && last_.has_forward &&
+      !m.rough && !last_.rough) {
+    const double g = sqrt(m.side * m.side + m.forward * m.forward);
+    if (g > 0.05) {
+      const double held = fmin(g, (m.side * last_.side + m.forward * last_.forward) / g);
+      const double turn = atan2(m.forward, m.side) / (2 * M_PI) + 1;
+      double& reach = reach_[static_cast<unsigned>(turn * kWays + 0.5) % kWays];
+      if (held > reach) reach = held;
     }
   }
   if (m.has_forward) {
@@ -403,6 +415,8 @@ void Meter::speed(const char* text, uint64_t sequence, uint64_t now) {
   has_speed_ = true;
   kmh_ = kmh;
   speed_at_ = now;
+  // On the road a reading never stands still for long: the feed has stopped.
+  if (kmh >= 1 && accel_at_ && now - accel_at_ > kSilentMs) checker_.accel(false, 0, false, 0, now);
   checker_.speed(kmh, now);
   session_.speed(kmh, now);
   // Some cars send no forward reading (65535): the speed gives a rough one.
@@ -482,9 +496,11 @@ bool Meter::speed_now(uint64_t now, double* kmh) const {
 }
 
 bool Meter::now(uint64_t now, Moment* out) const {
-  // An unchanged reading is not sent again: it is current while the speed comes.
+  // An unchanged reading may not be sent again. A parked car's is current while
+  // the speed comes; on the road it changes all the time.
   const bool alive = (accel_at_ && now - accel_at_ <= kFreshMs) ||
-                     (accel_at_ && speed_at_ && now - speed_at_ <= kFreshMs) ||
+                     (accel_at_ && speed_at_ && now - speed_at_ <= kFreshMs &&
+                      (kmh_ < 1 || now - accel_at_ <= kSilentMs)) ||
                      (rough_ && now - speed_at_ <= kFreshMs);
   if (!alive) return false;
   *out = convert(now);
