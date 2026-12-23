@@ -2,11 +2,17 @@
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
-**A live g-force circle on your car's own screen**, with your best corner, hardest braking and best launch.
+**A live g-force circle on your car's own screen**, with your best corner, hardest braking and best launch. Version 0.2.0 adds an outline of your grip, a history of your sessions and a page on your phone.
+
+[Install](#install) · [The first drive](#the-first-drive) · [Use](#use) · [On your phone](#on-your-phone) · [Changelog](CHANGELOG.md)
 
 <img src="docs/assets/live.png" alt="Grip Map in a right turn: 0.71 g, the dot and its trail on the circle, and the best of the session" width="960">
 
-> **Not yet run in a car.** Whether your car sends its g-forces to iDrive, how often and in which unit is exactly what this first version finds out. The pictures show made-up numbers.
+> **Not yet run in a car.** Everything has only been checked on a computer, with simulated drives. Whether your car sends its g-forces to iDrive, how often and in which unit is what the first drive finds out. There is no release to download so far.
+
+*Previews of the iDrive screens with made-up numbers, not in-car photos.*
+
+**Live** · The dot is the force right now and the trail is where it has been. The thin line is the grip outline: it goes around the strongest forces of the session in every direction.
 
 **Best moments** · Of this session, or of all time.
 
@@ -20,9 +26,14 @@
 
 <img src="docs/assets/history.png" alt="Five sessions with their dates, best corner, braking and launch in g, and minutes" width="960">
 
-**The outline** on the circle goes around the strongest forces of the session in every direction.
+## Install
 
-**On your phone** · The NBT Manager phone app shows the bests, the sessions and the test results while Grip Map is open in the car: **Grip Map → Phone page**. It is view only and says of when it is.
+Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) and opens from its **App Manager**. There is no published package yet: you can [build and sign your own](docs/development.md).
+
+- **NBT Evo (iDrive 6):** builds, and NBT Manager's own checker accepts the package.
+- **Original NBT (Intel x86):** a separate package, checked the same way. NBT Manager's own support for this unit is in beta.
+
+**Allow car data when NBT Manager asks:** without it there are no g-forces. The phone screen is optional.
 
 ## The first drive
 
@@ -37,9 +48,13 @@ Drive a normal trip with Grip Map open, with a few stops and turns. Then park an
 
 The car has to stand still for the buttons to work. While it moves there is only the circle.
 
-- **Reset** ends the session and starts a new one, after a second press. **Best** shows the best moments and leads to the **History**. **Test** is the page above.
+- **Reset** ends the session and starts a new one, after a second press. **Best** shows the best moments and leads to the **History**. **Test** checks the readings, as above.
 - **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way.
 - **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
+
+## On your phone
+
+Open **Grip Map → Phone page** in the NBT Manager phone app. It shows the bests, the sessions and the test results while Grip Map is on the car's screen. It is view only. While iDrive shows another screen, the phone keeps the last page, and the time at the top says of when it is.
 
 ## Good to know
 
