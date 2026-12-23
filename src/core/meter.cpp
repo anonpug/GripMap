@@ -13,10 +13,16 @@ const uint64_t kHoldMs = 1500;         // the longest a reading stands for in a 
 const uint64_t kStretchMs = 4000;      // the length of a stretch that is compared
 const double kSpeedChange = 10 / 3.6;  // m/s: a stretch with less says too little
 const double kTurn = 25 * M_PI / 180;
+const uint64_t kLateMs = 3500;        // the latest a GPS heading is
+const uint64_t kRestMs = 2500;        // a turn is over when the heading rests this long
+const double kRest = 4 * M_PI / 180;  // ... within this much
+const uint64_t kLongestTurnMs = 40000;
 const double kLeastTurnSpeed = 10 / 3.6;
-const double kMostRaw = 30;  // iDrive says "no value" with 65535
-const double kMostG = 2;     // a road car's tyres hold less: a glitch
-const double kMoving = 5;    // km/h: below it bumps and doors count for nothing
+const double kMostRaw = 30;            // iDrive says "no value" with 65535
+const double kMostG = 2;               // a road car's tyres hold less: a glitch
+const uint64_t kPairMs = 2500;         // two readings further apart are no pair
+const double kJump = 60 * M_PI / 180;  // in a second no car turns that far: the GPS was lost
+const double kMoving = 5;              // km/h: below it bumps and doors count for nothing
 
 double turned(double from, double to) {
   double d = fmod(to - from, 360);
@@ -54,16 +60,24 @@ Checker::Checker()
       kmh_(0),
       at_(0),
       speed_open_(false),
-      turn_open_(false),
       speed_from_(0),
       speed_sum_(0),
-      turn_from_(0),
-      turn_sum_(0),
       speed_at_(0),
-      turn_at_(0) {}
+      mark_next_(0),
+      mark_count_(0),
+      turning_(false),
+      has_heading_(false),
+      turn_since_(0),
+      heading_(0),
+      last_heading_(0),
+      turn_sum_(0) {
+  memset(marks_, 0, sizeof(marks_));
+  memset(&turn_from_, 0, sizeof(turn_from_));
+}
 
 void Checker::interrupt() {
-  has_side_ = has_forward_ = has_speed_ = speed_open_ = turn_open_ = false;
+  has_side_ = has_forward_ = has_speed_ = speed_open_ = has_heading_ = false;
+  forget_turn();
 }
 
 /* The readings that stood until now join the sums. iDrive passes on changes
@@ -73,7 +87,8 @@ void Checker::advance(uint64_t now) {
   const uint64_t gap = now - at_;
   at_ = now;
   if (gap > kHoldMs) {
-    speed_open_ = turn_open_ = false;
+    speed_open_ = false;
+    forget_turn();
     return;
   }
   const double s = static_cast<double>(gap) / 1000;
@@ -84,7 +99,7 @@ void Checker::advance(uint64_t now) {
   if (has_side_ && has_speed_ && kmh_ / 3.6 >= kLeastTurnSpeed)
     turn_sum_ += raw_side_ / (kmh_ / 3.6) * s;
   else
-    turn_open_ = false;
+    forget_turn();
 }
 
 void Checker::accel(bool has_side, double side, bool has_forward, double forward, uint64_t now) {
@@ -97,6 +112,7 @@ void Checker::speed(double kmh, uint64_t now) {
   advance(now);
   has_speed_ = true;
   kmh_ = kmh;
+  turn(now);
   if (!has_forward_) return;
   if (speed_open_ && now - speed_at_ >= kStretchMs) {
     const double change = (kmh - speed_from_) / 3.6;
@@ -116,20 +132,57 @@ void Checker::speed(double kmh, uint64_t now) {
 
 void Checker::heading(double degrees, uint64_t now) {
   advance(now);
-  if (!has_side_ || !has_speed_ || kmh_ / 3.6 < kLeastTurnSpeed) return;
-  if (turn_open_ && now - turn_at_ >= kStretchMs) {
-    const double angle = turned(turn_from_, degrees);
+  if (has_heading_) {
+    const double by = turned(last_heading_, degrees);
+    if (fabs(by) > kJump) forget_turn();
+    heading_ += by;
+  }
+  last_heading_ = degrees;
+  has_heading_ = true;
+  turn(now);
+}
+
+/* The newest mark that is not after `at`. */
+const Checker::Mark* Checker::mark_before(uint64_t at) const {
+  for (unsigned i = 1; i <= mark_count_; ++i) {
+    const Mark& m = marks_[(mark_next_ + kMarks - i) % kMarks];
+    if (m.at <= at) return &m;
+  }
+  return NULL;
+}
+
+void Checker::turn(uint64_t now) {
+  if (!has_heading_ || !has_side_ || !has_speed_ || kmh_ / 3.6 < kLeastTurnSpeed) {
+    forget_turn();
+    return;
+  }
+  if (!mark_count_) turn_since_ = now;
+  if (!mark_count_ || now - marks_[(mark_next_ + kMarks - 1) % kMarks].at >= 900) {
+    const Mark m = {now, heading_, turn_sum_};
+    marks_[mark_next_] = m;
+    mark_next_ = (mark_next_ + 1) % kMarks;
+    if (mark_count_ < kMarks) ++mark_count_;
+  }
+  if (!turning_) {
+    // What the GPS says right after a stop may still be from before it.
+    const Mark* from = now > kLateMs ? mark_before(now - kLateMs) : NULL;
+    if (!from || from->at < turn_since_ + kLateMs || fabs(heading_ - from->heading) < kTurn / 3)
+      return;
+    turning_ = true;
+    turn_from_ = *from;
+    return;
+  }
+  const Mark* before = mark_before(now - kRestMs);
+  if (before && before->at > turn_from_.at && fabs(heading_ - before->heading) < kRest) {
+    const double angle = heading_ - turn_from_.heading;
     if (fabs(angle) >= kTurn) {
       if (side_.count() >= kGiveUp) side_.fade();
-      side_.add(turn_sum_, angle);
+      side_.add(turn_sum_ - turn_from_.sum, angle);
     }
-    turn_open_ = false;
-  }
-  if (!turn_open_) {
-    turn_open_ = true;
-    turn_from_ = degrees;
-    turn_sum_ = 0;
-    turn_at_ = now;
+    turning_ = false;
+    turn_since_ = now - kLateMs;
+  } else if (now - turn_from_.at > kLongestTurnMs) {
+    forget_turn();
   }
 }
 
@@ -163,6 +216,12 @@ void Session::reset(uint64_t now) {
   kmh_ = 0;
   began_ = now;
   stood_at_ = 0;
+  ++number_;
+}
+
+void Session::interrupt() {
+  memset(runs_, 0, sizeof(runs_));
+  has_last_ = has_speed_ = stood_ = false;
 }
 
 void Session::speed(double kmh, uint64_t now) {
@@ -171,6 +230,8 @@ void Session::speed(double kmh, uint64_t now) {
   if (kmh < 1) {
     stood_ = true;
     stood_at_ = now;
+    // On a hill a car that stands can seem to pull: a launch begins with rolling.
+    if (runs_[1].open && now - runs_[1].began > 2000) runs_[1].open = false, runs_[1].peak = 0;
   }
   // The speed follows by up to a second: the end of a run is set right after it.
   for (unsigned i = 0; i < 2; ++i)
@@ -182,42 +243,51 @@ void Session::speed(double kmh, uint64_t now) {
 
 void Session::keep(const Run& r, unsigned kind) {
   Best& b = best_[kind];
+  // Braking makes a car slower and a launch faster. Setting off backwards does
+  // neither: the speed has no sign.
+  if (kind == kBraking ? r.to >= r.from : r.to < r.from + 3) return;
   if (r.peak <= 0 || r.peak < b.g) return;
   b.g = r.peak;
   b.from_kmh = r.from;
   b.to_kmh = r.to;
   b.ms = static_cast<uint32_t>(r.last_strong - r.began);
+  b.rough = r.rough;
 }
 
 /* `g` is what two readings in a row agree on, `now_g` the newest. */
 void Session::run(Run& r, unsigned kind, double g, double now_g, double open_at, bool may_open,
-                  uint64_t at) {
+                  bool rough, uint64_t at) {
   static const uint64_t kLull = 1000;  // a gear change is no end
   if (r.open && now_g < open_at / 2 && at - r.last_strong > kLull) r.open = false;
   if (!r.open) {
     if (now_g < open_at || !may_open) return;
     r.open = true;
     r.peak = 0;
+    r.rough = false;
     r.from = r.to = kmh_;
     r.began = r.last_strong = at;
   }
   if (now_g >= open_at / 2) r.last_strong = at;
   if (g > r.peak) r.peak = g;
+  r.rough = r.rough || rough;
   keep(r, kind);
 }
 
 void Session::add(const Moment& m) {
   if ((m.has_side && fabs(m.side) > kMostG) || (m.has_forward && fabs(m.forward) > kMostG)) return;
-  TrailPoint& p = trail_[(first_ + count_) % kTrail];
-  p.side = static_cast<float>(m.has_side ? m.side : 0);
-  p.forward = static_cast<float>(m.has_forward ? m.forward : 0);
-  if (count_ < kTrail)
-    ++count_;
-  else
-    first_ = (first_ + 1) % kTrail;
+  // A parked car draws nothing: the last drive's trail stays.
+  if (!has_speed_ || kmh_ >= 1 || fabs(m.side) > 0.1 || fabs(m.forward) > 0.1) {
+    TrailPoint& p = trail_[(first_ + count_) % kTrail];
+    p.side = static_cast<float>(m.side);
+    p.forward = static_cast<float>(m.forward);
+    if (count_ < kTrail)
+      ++count_;
+    else
+      first_ = (first_ + 1) % kTrail;
+  }
 
   // One odd value is no record: two in a row have to reach it.
-  const bool pair = has_last_ && m.at - last_.at <= kHoldMs;
+  const bool pair = has_last_ && m.at - last_.at <= kPairMs;
   const bool moving = has_speed_ && kmh_ >= kMoving;
   if (pair && moving && m.has_side && last_.has_side) {
     for (unsigned kind = kLeftTurn; kind <= kRightTurn; ++kind) {
@@ -232,10 +302,10 @@ void Session::add(const Moment& m) {
   if (m.has_forward) {
     const bool both = pair && last_.has_forward;
     run(runs_[0], kBraking, both ? fmin(-m.forward, -last_.forward) : 0, -m.forward, 0.15, moving,
-        m.at);
+        m.rough, m.at);
     const bool standing = stood_ && m.at - stood_at_ <= 2000;
     run(runs_[1], kLaunch, both ? fmin(m.forward, last_.forward) : 0, m.forward, 0.1, standing,
-        m.at);
+        m.rough, m.at);
   }
   last_ = m;
   has_last_ = true;
@@ -267,6 +337,7 @@ Meter::Meter()
 
 void Meter::interrupt() {
   checker_.interrupt();
+  session_.interrupt();
   accel_at_ = speed_at_ = forward_at_ = 0;
   has_speed_ = false;
   feed_.has_side = feed_.has_forward = feed_.has_heading = false;
@@ -284,9 +355,11 @@ Moment Meter::convert(uint64_t at) const {
   m.at = at;
   m.has_side = feed_.has_side;
   m.side = feed_.has_side ? feed_.side * unit * side_factor() : 0;
-  m.has_forward = feed_.has_forward || rough_;
+  const bool rough = !feed_.has_forward && rough_ && at - speed_at_ <= kFreshMs;
+  m.rough = rough;
+  m.has_forward = feed_.has_forward || rough;
   m.forward = feed_.has_forward ? feed_.forward * unit * calibration_.forward_sign
-              : rough_          ? rough_forward_
+              : rough           ? rough_forward_
                                 : 0;
   m.has_speed = has_speed_;
   m.kmh = kmh_;
@@ -303,7 +376,10 @@ void Meter::accel(const char* text, uint64_t sequence, uint64_t now) {
   feed_.heard = true;
   feed_.has_side = has_side, feed_.side = has_side ? side : 0;
   feed_.has_forward = has_forward, feed_.forward = has_forward ? forward : 0;
-  if (!has_side && !has_forward) return;
+  if (!has_side && !has_forward) {
+    checker_.accel(false, 0, false, 0, now);
+    return;
+  }
   if (accel_at_ && has_speed_ && kmh_ >= kMoving && now - accel_at_ > feed_.longest_gap_ms)
     feed_.longest_gap_ms = static_cast<uint32_t>(now - accel_at_);
   tick(now);
@@ -359,29 +435,32 @@ void Meter::heading(const char* text, uint64_t sequence, uint64_t now) {
   checker_.heading(degrees, now);
 }
 
-/* A check that has passed stays passed; one that found the readings the other
- * way round, or in g, starts the session again, as its numbers were wrong. */
+/* A check that has passed stays passed, unless later drives show the opposite
+ * just as clearly. Readings found the other way round, or in g, start the
+ * session again, as its numbers were wrong. */
 void Meter::judge(uint64_t now) {
-  const double unit = calibration_.in_g ? 1 : 0, side = side_factor();
+  const bool unit = calibration_.in_g;
+  const double side = side_factor();
   const int forward = calibration_.forward_sign;
   bool in_g = false;
   int8_t sign = 1;
-  if (calibration_.forward != kMatches) {
-    calibration_.forward = checker_.forward(&in_g, &sign);
-    if (calibration_.forward == kMatches) {
-      calibration_.in_g = in_g;
-      calibration_.forward_sign = sign;
-    }
+  const Verdict f = checker_.forward(&in_g, &sign);
+  if (f == kMatches) {
+    calibration_.forward = f;
+    calibration_.in_g = in_g;
+    calibration_.forward_sign = sign;
+  } else if (calibration_.forward != kMatches) {
+    calibration_.forward = f;
   }
-  if (calibration_.side != kMatches) {
-    calibration_.side = checker_.side(&in_g, &sign);
-    if (calibration_.side == kMatches) {
-      calibration_.side_sign = sign;
-      if (calibration_.forward != kMatches) calibration_.in_g = in_g;
-    }
+  const Verdict s = checker_.side(&in_g, &sign);
+  if (s == kMatches) {
+    calibration_.side = s;
+    calibration_.side_sign = sign;
+    if (calibration_.forward != kMatches) calibration_.in_g = in_g;
+  } else if (calibration_.side != kMatches) {
+    calibration_.side = s;
   }
-  if (unit != (calibration_.in_g ? 1 : 0) || side != side_factor() ||
-      forward != calibration_.forward_sign)
+  if (unit != calibration_.in_g || side != side_factor() || forward != calibration_.forward_sign)
     session_.reset(now);
 }
 
@@ -397,6 +476,11 @@ void Meter::tick(uint64_t now) {
   for (unsigned i = 0; i < 10; ++i) feed_.per_ten_seconds += buckets_[i];
 }
 
+bool Meter::speed_now(uint64_t now, double* kmh) const {
+  *kmh = kmh_;
+  return has_speed_ && now - speed_at_ <= kFreshMs;
+}
+
 bool Meter::now(uint64_t now, Moment* out) const {
   // An unchanged reading is not sent again: it is current while the speed comes.
   const bool alive = (accel_at_ && now - accel_at_ <= kFreshMs) ||
@@ -408,7 +492,8 @@ bool Meter::now(uint64_t now, Moment* out) const {
 }
 
 void Meter::check_again(uint64_t now) {
-  calibration_ = Calibration();
+  // What was found stays the best guess until the checks say otherwise.
+  calibration_.forward = calibration_.side = kUnchecked;
   checker_ = Checker();
   feed_.updates = feed_.longest_gap_ms = 0;
   session_.reset(now);
@@ -423,7 +508,7 @@ void Meter::set_side(int choice, uint64_t now) {
 bool Meter::trusted(unsigned kind) const {
   const bool unit = calibration_.forward == kMatches || calibration_.side == kMatches;
   if (kind <= kRightTurn) return unit && side_known();
-  return calibration_.forward == kMatches && !rough_;
+  return calibration_.forward == kMatches && !session_.best(kind).rough;
 }
 
 }  // namespace grip

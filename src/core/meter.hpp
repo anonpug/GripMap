@@ -83,14 +83,32 @@ class Checker {
   bool has_side_, has_forward_, has_speed_;
   double raw_side_, raw_forward_, kmh_;
   uint64_t at_;
-  bool speed_open_, turn_open_;
-  double speed_from_, speed_sum_, turn_from_, turn_sum_;
-  uint64_t speed_at_, turn_at_;
+  bool speed_open_;
+  double speed_from_, speed_sum_;
+  uint64_t speed_at_;
+
+  /* The GPS says up to a few seconds late that the car has turned. So a turn is
+   * compared as a whole: from a heading kLateMs before it moved to where it
+   * rests again. */
+  struct Mark {
+    uint64_t at;
+    double heading, sum;
+  };
+  static const unsigned kMarks = 12;
+  void turn(uint64_t now);
+  void forget_turn() { mark_count_ = 0, turning_ = false; }
+  const Mark* mark_before(uint64_t at) const;
+  Mark marks_[kMarks], turn_from_;
+  unsigned mark_next_, mark_count_;
+  bool turning_, has_heading_;
+  uint64_t turn_since_;
+  double heading_, last_heading_, turn_sum_;  // `heading_` goes on past 360
 };
 
 /* One moment, in g: `side` positive in a right turn, `forward` when speeding up. */
 struct Moment {
   bool has_side, has_forward, has_speed;
+  bool rough;  // `forward` is worked out from the speed
   double side, forward, kmh;
   uint64_t at;
 };
@@ -103,7 +121,8 @@ struct Best {
   double g;                 // 0: none yet
   double from_kmh, to_kmh;  // a corner: both the speed in it
   uint32_t ms;
-  Best() : g(0), from_kmh(0), to_kmh(0), ms(0) {}
+  bool rough;  // of readings that count for no record
+  Best() : g(0), from_kmh(0), to_kmh(0), ms(0), rough(false) {}
 };
 
 struct TrailPoint {
@@ -114,24 +133,28 @@ struct TrailPoint {
 class Session {
  public:
   static const unsigned kTrail = 240;
-  Session() { reset(0); }
+  Session() : number_(0) { reset(0); }
   void reset(uint64_t now);
   void add(const Moment& m);
   void speed(double kmh, uint64_t now);
+  /* Nothing goes on across a pause. */
+  void interrupt();
   const Best& best(unsigned kind) const { return best_[kind]; }
   unsigned trail_count() const { return count_; }
   /* 0 is the oldest. */
   const TrailPoint& trail(unsigned i) const { return trail_[(first_ + i) % kTrail]; }
   uint64_t began() const { return began_; }
+  /* Another one with each reset. */
+  uint32_t number() const { return number_; }
 
  private:
   /* A stretch of braking, or a launch. */
   struct Run {
-    bool open;
+    bool open, rough;
     double peak, from, to;
     uint64_t began, last_strong;
   };
-  void run(Run& r, unsigned kind, double g, double now_g, double open_at, bool may_open,
+  void run(Run& r, unsigned kind, double g, double now_g, double open_at, bool may_open, bool rough,
            uint64_t at);
   void keep(const Run& r, unsigned kind);
 
@@ -143,6 +166,7 @@ class Session {
   Moment last_;
   double kmh_;
   uint64_t began_, stood_at_;
+  uint32_t number_;
   bool stood_;
 };
 
@@ -168,6 +192,8 @@ class Meter {
   void interrupt();
   void tick(uint64_t now);
 
+  /* The car's speed is known and current. */
+  bool speed_now(uint64_t now, double* kmh) const;
   /* What the car does now; false when nothing current is known. */
   bool now(uint64_t now, Moment* out) const;
   /* The forward force is worked out from the speed: the car sends none. */
@@ -184,13 +210,14 @@ class Meter {
   /* The owner's word on left and right: 0 none, 1 as the car sends it now, -1
    * the other way round. */
   void set_side(int choice, uint64_t now);
+  /* +1 when the car's positive is taken for right, -1 for left. */
+  double side_factor() const;
   bool side_known() const { return side_choice_ || calibration_.side == kMatches; }
   /* Whether a best of this kind can be believed. */
   bool trusted(unsigned kind) const;
 
  private:
   Moment convert(uint64_t at) const;
-  double side_factor() const;
   void judge(uint64_t now);
 
   Calibration calibration_;

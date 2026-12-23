@@ -4,6 +4,7 @@
 #include "check.hpp"
 #include "core/standstill.hpp"
 #include "drive.hpp"
+#include "trip.hpp"
 
 using namespace grip;
 
@@ -184,6 +185,123 @@ static void trail() {
   CHECK(near(m.session().trail(Session::kTrail - 1).forward, 0.3, 0.02));
 }
 
+/* Half an hour in town, with a GPS that lags, hills and a crooked sensor: the
+ * checks may stay unsure, but are never wrong. */
+static void city() {
+  static const Trip::Road kRoads[] = {{0, 400, 0, 0, 100},
+                                      {2000, 400, 0.03, 0.2, 100},
+                                      {2000, 1000, 0.06, 0.3, 50},
+                                      {1000, 1000, 0.1, 0.3, 1000},
+                                      {3000, 1000, 0.06, 0.5, 200}};
+  for (unsigned r = 0; r < sizeof(kRoads) / sizeof(*kRoads); ++r) {
+    unsigned forward = 0, side = 0;
+    for (unsigned seed = 1; seed <= 40; ++seed) {
+      Meter m;
+      Trip t(kRoads[r], seed);
+      for (int second = 0; second < 1800; ++second) {
+        t.second(m);
+        const Calibration& c = m.calibration();
+        CHECK(c.forward != kMatches || (c.forward_sign == t.forward_sign && c.in_g == t.in_g));
+        CHECK(c.side != kMatches || c.side_sign == t.side_sign);
+      }
+      forward += m.calibration().forward == kMatches;
+      side += m.calibration().side == kMatches;
+    }
+    CHECK(forward >= 36 && side >= 32);
+  }
+}
+
+/* A tunnel, headings in whole degrees, only when they change, or 0 for a while. */
+static void trouble() {
+  const Trip::Road road = {1000, 400, 0.03, 0.2, 100};
+  for (int kind = 0; kind < 4; ++kind) {
+    unsigned side = 0;
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+      Meter m;
+      Trip t(road, seed);
+      t.whole_degrees = kind >= 1;
+      t.only_changes = kind == 2;
+      for (int second = 0; second < 1800; ++second) {
+        t.gps = kind || second % 300 > 60;
+        t.lost = kind == 3 && second % 120 < 20;
+        t.second(m);
+        CHECK(m.calibration().side != kMatches || m.calibration().side_sign == t.side_sign);
+      }
+      side += m.calibration().side == kMatches;
+    }
+    CHECK(side >= 16);
+  }
+}
+
+static void say(Meter& m, uint64_t now, double kmh, double forward) {
+  static uint64_t sequence = 5000000;
+  char text[96];
+  if (now % 1000 == 0) {
+    snprintf(text, sizeof(text), "{\"speedActual\":%d}", static_cast<int>(kmh));
+    m.speed(text, ++sequence, now);
+  }
+  snprintf(text, sizeof(text), "{\"acceleration\":{\"lateral\":0.00,\"longitudinal\":%.2f}}",
+           forward * kGravity);
+  m.accel(text, ++sequence, now);
+}
+
+/* The speed has no sign: neither reversing nor a hill makes a record. */
+static void backwards() {
+  Meter m;
+  uint64_t now = 1000;
+  for (; now < 4000; now += 100) say(m, now, 0, 0);
+  double v = 0;
+  for (; now < 8000; now += 100) say(m, now, v += 0.7, -0.2);  // off, backwards
+  for (; now < 9000; now += 100) say(m, now, v, 0);
+  CHECK(m.session().best(kBraking).g == 0);
+  for (; now < 11000; now += 100) say(m, now, v = fmax(v - 1.4, 0), 0.4);
+  for (; now < 40000; now += 100) say(m, now, 0, 0.15);  // parked on a hill
+  CHECK(m.session().best(kLaunch).g == 0 && m.session().best(kBraking).g == 0);
+  for (; now < 44000; now += 100) say(m, now, v += 1.4, 0.55);  // and off, uphill
+  for (; now < 46000; now += 100) say(m, now, v, 0.15);
+  const Best& launch = m.session().best(kLaunch);
+  CHECK(near(launch.g, 0.55, 0.01) && launch.from_kmh == 0 && launch.ms <= 8000);
+}
+
+/* Nothing that spans a pause counts, nor does a reading that has ended. */
+static void pauses() {
+  Meter m;
+  uint64_t now = 1000;
+  for (; now < 4500; now += 100) say(m, now, 80, 0);
+  for (; now < 5600; now += 100) say(m, now, 65, -0.5);
+  const Best before = m.session().best(kBraking);
+  CHECK(near(before.g, 0.5, 0.01) && before.from_kmh == 80 && before.to_kmh == 65);
+  // Back within a moment, still braking just as hard, much slower by now.
+  m.interrupt();
+  for (now = 6000; now < 6900; now += 100) say(m, now, 20, -0.5);
+  CHECK(m.session().best(kBraking).to_kmh == 65 && m.session().best(kBraking).ms == before.ms);
+
+  Meter n;
+  n.speed("{\"speedActual\":50}", 1, 1000);
+  n.accel("{\"acceleration\":{\"lateral\":-1.00,\"longitudinal\":1.00}}", 1, 1000);
+  n.accel("{\"acceleration\":{\"lateral\":65535.00,\"longitudinal\":65535.00}}", 2, 1500);
+  for (uint64_t t = 2000; t < 60000; t += 1000)
+    n.speed(t / 8000 % 2 ? "{\"speedActual\":50}" : "{\"speedActual\":80}", t, t);
+  CHECK(n.checker().speed_changes() == 0);
+}
+
+/* A direction that turns out wrong is put right. */
+static void second_thoughts() {
+  Meter m;
+  Drive d;
+  Calibration wrong;
+  wrong.forward = wrong.side = kMatches;
+  wrong.side_sign = 1;  // the drive's is -1
+  wrong.forward_sign = -1;
+  m.set_calibration(wrong);
+  for (int i = 0; i < 4; ++i) d.block(m);
+  CHECK(m.calibration().side_sign == -1 && m.calibration().forward_sign == 1);
+  CHECK(near(m.session().best(kBraking).g, 0.4, 0.05));
+  // Checking again keeps what was found as the best guess.
+  m.check_again(d.now);
+  CHECK(m.calibration().side == kUnchecked && m.calibration().side_sign == -1);
+}
+
 int main() {
   numbers();
   conventions();
@@ -192,6 +310,11 @@ int main() {
   bests();
   freshness();
   trail();
+  city();
+  trouble();
+  backwards();
+  pauses();
+  second_thoughts();
   Standstill s;
   s.sample("{\"speedActual\":0}", 1, 1000);
   CHECK(s.motion(1000) == kMotionUnknown);

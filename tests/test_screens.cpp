@@ -146,6 +146,46 @@ int main() {
   b.key(kBackKey);
   CHECK(b.s.closing());
 
+  // Swapped sides swap the all-time turns too, there and back.
+  Bench w;
+  w.drive(4);
+  w.d.go(w.s.meter(), 0.3, 0, 5);
+  w.d.go(w.s.meter(), 0, 0.5, 2);
+  w.pass();
+  const double left = w.s.all_time(kLeftTurn).g, right = w.s.all_time(kRightTurn).g;
+  CHECK(right > left + 0.1 && left > 0.2);
+  w.key(kOptionKey);
+  w.key(kTurnRight, 3);
+  w.key(kPress);  // Normal: as the GPS found it
+  CHECK(w.s.all_time(kLeftTurn).g == left && w.s.all_time(kRightTurn).g == right);
+  w.key(kPress);  // Swapped
+  CHECK(w.s.all_time(kLeftTurn).g == right && w.s.all_time(kRightTurn).g == left);
+  w.key(kPress);  // Automatic again
+  CHECK(w.s.all_time(kLeftTurn).g == left && w.s.all_time(kRightTurn).g == right);
+
+  // The speed stops coming on the road: the buttons stay locked.
+  w.motion = kMoving;
+  CHECK(w.pass().locked);
+  w.motion = kMotionUnknown;
+  CHECK(w.pass().locked);
+  w.motion = kStandingStill;
+  CHECK(!w.pass().locked);
+
+  // Rough numbers from the speed never become all-time bests.
+  Bench q;
+  q.drive(4);
+  const double braking = q.s.all_time(kBraking).g;
+  q.d.sends_forward = false;
+  q.d.go(q.s.meter(), 0, 0, 5);
+  q.d.go(q.s.meter(), 0.5, 0, 6);
+  q.d.go(q.s.meter(), -0.9, 0, 3);
+  q.d.go(q.s.meter(), 0, 0, 3);
+  CHECK(q.s.meter().session().best(kBraking).g > braking + 0.1);
+  q.d.sends_forward = true;
+  q.d.go(q.s.meter(), 0, 0, 3);
+  q.pass();
+  CHECK(q.s.all_time(kBraking).g == braking);
+
   // Any keys in any order.
   Bench r;
   r.d.block(r.s.meter());

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "nbt/ui/draw.hpp"
@@ -159,6 +160,10 @@ void paint_dial(lv_event_t* e) {
   pen.line(x - r, y, x + r, y, 2 * u, kStroke);
   pen.line(x, y - r, x, y + r, 2 * u, kStroke);
   for (unsigned i = 0; i < v.trail_count; ++i) {
+    // Under a newer dot in the same place nobody sees it.
+    if (i + 1 < v.trail_count && abs(v.trail[i].x - v.trail[i + 1].x) <= 4 &&
+        abs(v.trail[i].y - v.trail[i + 1].y) <= 4)
+      continue;
     const double age = (i + 1.0) / v.trail_count;
     pen.disc(x + r * v.trail[i].x / 1000, y + r * v.trail[i].y / 1000, 2.6 * u, dial.accent,
              static_cast<lv_opa_t>(40 + 180 * age * age));

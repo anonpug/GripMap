@@ -40,7 +40,7 @@ class Screens {
   unsigned slots() const;
   void press();
   void collect();
-  bool locked() const { return motion_ == kMoving; }
+  bool locked() const { return moving_; }
   double ring_g() const { return kept_.settings.ring ? 0.6 : 1.2; }
   void fill_live(View* v) const;
   void fill_best(View* v) const;
@@ -53,9 +53,11 @@ class Screens {
   Memory memory_;
   Kept kept_;
   double counted_[kBests];  // of this session's bests, what all time has seen
-  uint64_t session_began_;
+  uint32_t session_;
+  double side_;  // which way round the all-time turns were counted
   uint64_t now_;
   Motion motion_;
+  bool moving_;  // until the car is known to stand again
   bool car_data_, closing_, dirty_, failed_, all_time_, sure_;
   uint64_t save_from_;  // not more often than every few seconds
   PageKind page_;

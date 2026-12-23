@@ -47,9 +47,11 @@ ViewDot place(double side, double forward, double ring) {
 
 Screens::Screens(Disk& disk)
     : memory_(disk),
-      session_began_(0),
+      session_(0),
+      side_(1),
       now_(0),
       motion_(kMotionUnknown),
+      moving_(false),
       car_data_(false),
       closing_(false),
       dirty_(false),
@@ -70,13 +72,16 @@ Loaded Screens::start(bool load, uint64_t now) {
   meter_.set_calibration(kept_.calibration);
   meter_.set_side(kept_.settings.side, now);
   meter_.reset_session(now);
-  session_began_ = now;
+  session_ = meter_.session().number();
+  side_ = meter_.side_factor();
   return out;
 }
 
 void Screens::tick(uint64_t now, Motion motion, bool car_data) {
   now_ = now;
   motion_ = motion;
+  // A speed that stops coming while the car drives does not make it a parked one.
+  if (motion != kMotionUnknown) moving_ = motion == kMoving;
   car_data_ = car_data;
   meter_.tick(now);
   if (locked() && page_ != kLivePage) go(kLivePage);
@@ -86,8 +91,16 @@ void Screens::tick(uint64_t now, Motion motion, bool car_data) {
 /* The session's bests become all-time ones once their readings have passed the
  * checks. What was cleared does not come back by itself. */
 void Screens::collect() {
-  if (session_began_ != meter_.session().began()) {
-    session_began_ = meter_.session().began();
+  if (side_ != meter_.side_factor()) {
+    // The other way round: then so were the turns that already count.
+    side_ = meter_.side_factor();
+    const Best left = kept_.best[kLeftTurn];
+    kept_.best[kLeftTurn] = kept_.best[kRightTurn];
+    kept_.best[kRightTurn] = left;
+    dirty_ = true;
+  }
+  if (session_ != meter_.session().number()) {
+    session_ = meter_.session().number();
     memset(counted_, 0, sizeof(counted_));
   }
   for (unsigned i = 0; i < kBests; ++i) {
@@ -243,10 +256,12 @@ void Screens::say_status(View* v) const {
     say(v->status, "Bests could not be saved");
     v->status_tone = kBad;
   } else if (c.forward != kMatches || !meter_.side_known()) {
-    say(v->status, c.forward == kNoMatch ? "Readings do not add up" : "Checking the readings");
+    say(v->status, meter_.forward_from_speed()                   ? "No forward reading: rough"
+                   : c.forward == kNoMatch || c.side == kNoMatch ? "Readings do not add up"
+                                                                 : "Checking the readings");
     v->status_tone = kWarn;
   } else {
-    say(v->status, motion_ == kMoving ? "Recording" : "Ready");
+    say(v->status, locked() ? "Recording" : "Ready");
     v->status_tone = kGood;
   }
 }
@@ -261,7 +276,9 @@ void Screens::fill_live(View* v) const {
   const double ring = ring_g();
   Moment m;
   if (meter_.now(now_, &m)) {
-    const double total = sqrt(m.side * m.side + m.forward * m.forward);
+    double total = sqrt(m.side * m.side + m.forward * m.forward);
+    // Parked, the last digit would never rest, and the screen with it.
+    if (total < 0.03 && !locked()) total = m.side = m.forward = 0;
     say_g(l.total, sizeof(l.total), fmin(total, 9.99));
     l.has_dot = 1;
     l.dot = place(m.side, m.forward, ring);
@@ -280,11 +297,12 @@ void Screens::fill_live(View* v) const {
                  what);
       }
     }
-    if (m.has_speed) say_speed(l.speed, sizeof(l.speed), m.kmh);
   } else {
     say(l.total, "-");
     say(l.word, "No reading");
   }
+  double kmh;
+  if (meter_.speed_now(now_, &kmh)) say_speed(l.speed, sizeof(l.speed), kmh);
   const Session& s = meter_.session();
   l.trail_count = static_cast<uint16_t>(s.trail_count());
   for (unsigned i = 0; i < s.trail_count(); ++i)
@@ -315,7 +333,9 @@ void Screens::fill_best(View* v) const {
   if (sure_)
     say(v->footer, all_time_ ? "This clears the all-time bests." : "This clears the session.");
   else if (all_time_)
-    say(v->footer, "Counts only readings that passed the checks.");
+    say(v->footer, meter_.calibration().forward == kMatches && meter_.side_known()
+                       ? "Counts only readings that passed the checks."
+                       : "Counts once the checks in Test have passed.");
   else
     snprintf(v->footer, sizeof(v->footer), "Session %lu min", static_cast<unsigned long>(minutes));
   say(v->status, all_time_ ? "Best of all time" : "Best of this session");
@@ -370,14 +390,15 @@ void Screens::fill_test(View* v) const {
     say(v->lines[i].value, "none");
     v->lines[i].tone = kWarn;
   }
-  if (f.has_side) say_signed(v->lines[0].value, sizeof(v->lines[0].value), f.side);
-  if (f.has_forward)
-    say_signed(v->lines[1].value, sizeof(v->lines[1].value), f.forward);
-  else if (meter_.forward_from_speed())
-    say(v->lines[1].value, "none, using speed");
   Moment m;
-  if (meter_.now(now_, &m) && m.has_speed)
-    say_speed(v->lines[2].value, sizeof(v->lines[2].value), m.kmh);
+  const bool current = meter_.now(now_, &m);
+  if (current && f.has_side) say_signed(v->lines[0].value, sizeof(v->lines[0].value), f.side);
+  if (current && f.has_forward)
+    say_signed(v->lines[1].value, sizeof(v->lines[1].value), f.forward);
+  else if (current && meter_.forward_from_speed())
+    say(v->lines[1].value, "none, using speed");
+  double kmh;
+  if (meter_.speed_now(now_, &kmh)) say_speed(v->lines[2].value, sizeof(v->lines[2].value), kmh);
   if (f.has_heading)
     snprintf(v->lines[3].value, sizeof(v->lines[3].value), "%d",
              static_cast<int>(f.heading + (f.heading < 0 ? -0.5 : 0.5)));
