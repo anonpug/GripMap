@@ -150,8 +150,11 @@ class UserLaunchTest(unittest.TestCase):
 
     def drive(self):
         """The car's values, new every 0.1 s, as NBT Manager writes them."""
-        n = 0
-        while not self.quiet.wait(0.1):
+        n, due = 0, time.monotonic()
+        while True:
+            due += 0.1  # on time, however long the writing takes
+            if self.quiet.wait(max(0, due - time.monotonic())):
+                break
             if not self.feeding.is_set():
                 continue
             n += 1
