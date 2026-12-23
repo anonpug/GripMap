@@ -1,0 +1,23 @@
+# Test in the car
+
+Nothing in this app has been checked in a car yet. Take photos only while parked, or have a passenger take them.
+
+1. **Parked.** Install the package, allow car data, open Grip Map, then **Test**. Take a photo. *Sideways* and *Forward* should be near 0 on level ground. "none" means that the car does not send that reading.
+2. **A normal trip**, with Grip Map on the screen: at least three full stops and six turns at junctions. No hard driving is needed.
+3. **Parked again.** Open **Test** and take a photo. It answers everything that is open:
+
+| On the page | What it decides |
+| --- | --- |
+| New readings | How smooth the circle can be. It shows the last ten seconds and can fall to 0 while parked, as an unchanged reading may not be sent again |
+| Longest gap | Whether a short peak can be missed |
+| Gas and brake | The unit, and that the dot goes down when braking |
+| Left and right | That the dot goes right in a right turn |
+
+4. **Best** has a plausible corner, braking and launch: usually 0.2 to 0.5 g in traffic.
+5. The buttons work while the car moves, too: have a passenger open **Best** and go back.
+6. Close the app and open it again: the all-time bests and the settings are still there.
+
+7. **Best**, then **History**: the drive is listed with the right date and time.
+8. In the NBT Manager phone app, **Grip Map → Phone page** shows the same bests, and under *Test* the same results as the car.
+
+With the package's debug log switched on, the log has a line every ten seconds with the raw readings, their rate, both checks and the slowest frame.
