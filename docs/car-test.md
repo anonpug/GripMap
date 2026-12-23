@@ -14,7 +14,7 @@ Nothing in this app has been checked in a car yet. Take photos only while parked
 | Left and right | That the dot goes right in a right turn |
 
 4. **Best** has a plausible corner, braking and launch: usually 0.2 to 0.5 g in traffic.
-5. While the car moves the buttons are grey. When it stops they come back within a second or two.
+5. The buttons work while the car moves, too: have a passenger open **Best** and go back.
 6. Close the app and open it again: the all-time bests and the settings are still there.
 
 7. **Best**, then **History**: the drive is listed with the right date and time.

@@ -2,7 +2,7 @@
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
-**A live g-force circle on your car's own screen**, with your best corner, hardest braking and best launch. Version 0.2.0 adds an outline of your grip, a history of your sessions and a page on your phone.
+**A live g-force circle on your car's own screen**, with your best corner, hardest braking and best launch. It also has an outline of your grip, a history of your sessions and a page on your phone.
 
 [Install](#install) · [The first drive](#the-first-drive) · [Use](#use) · [On your phone](#on-your-phone) · [Changelog](CHANGELOG.md)
 
@@ -46,9 +46,9 @@ Drive a normal trip with Grip Map open, with a few stops and turns. Then park an
 
 ## Use
 
-The car has to stand still for the buttons to work. While it moves there is only the circle.
+Every button works at any time, also while the car moves. Leave them to a passenger then, and keep your eyes on the road.
 
-- **Reset** ends the session and starts a new one, after a second press. **Best** shows the best moments and leads to the **History**. **Test** checks the readings, as above.
+- **Reset** ends the session and starts a new one, after a second press within ten seconds. **Best** shows the best moments and leads to the **History**. **Test** checks the readings, as above.
 - **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way.
 - **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
 

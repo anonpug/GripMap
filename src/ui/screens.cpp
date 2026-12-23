@@ -10,6 +10,7 @@ namespace {
 
 const char* const kAccentNames[kAccents] = {"BMW Orange",  "Electric Blue", "Neon Green",
                                             "Ultraviolet", "Race Red",      "Racing Yellow"};
+const uint64_t kSureMs = 10000;  // for the second press of what asks once more
 enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kDoneRow };
 
 template <size_t N>
@@ -102,6 +103,7 @@ Screens::Screens(Disk& disk)
       failed_(false),
       all_time_(false),
       sure_(false),
+      sure_at_(0),
       save_from_(0),
       page_(kLivePage),
       focus_(0) {
@@ -129,11 +131,8 @@ void Screens::tick(uint64_t now, Motion motion, bool car_data, const Stamp& stam
   if (motion != kMotionUnknown) moving_ = motion == kMoving;
   car_data_ = car_data;
   meter_.tick(now);
-  if (locked()) {
-    drove_at_ = now;
-    sure_ = false;
-    if (page_ != kLivePage) go(kLivePage);
-  }
+  if (moving_) drove_at_ = now;
+  if (sure_ && now - sure_at_ > kSureMs) sure_ = false;  // a press much later means something else
   collect();
   record();
 }
@@ -251,7 +250,6 @@ void Screens::key(Key key) {
       go(kLivePage);
     return;
   }
-  if (locked()) return;
   switch (key) {
     case kTurnLeft:
     case kTiltLeft:
@@ -275,13 +273,14 @@ void Screens::key(Key key) {
 }
 
 void Screens::tap(unsigned slot) {
-  if (locked() || slot >= slots()) return;
+  if (slot >= slots()) return;
   if (slot != focus_) sure_ = false;
   focus_ = slot;
   press();
 }
 
 void Screens::press() {
+  if (!sure_) sure_at_ = now_;
   Settings& s = kept_.settings;
   if (page_ == kLivePage) {
     if (focus_ == 0 && !sure_)
@@ -399,7 +398,7 @@ void Screens::say_status(View* v) const {
                                                                : "Checking the readings");
     v->status_tone = kWarn;
   } else {
-    say(v->status, locked() ? "Recording" : "Ready");
+    say(v->status, moving_ ? "Recording" : "Ready");
     v->status_tone = kGood;
   }
 }
@@ -409,8 +408,7 @@ void Screens::fill_live(View* v) const {
   for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
   if (sure_) say(v->buttons[0], "Press again");
   v->button_count = 4;
-  say(v->footer, sure_ ? "This ends the session and starts a new one."
-                       : "Closed course use. Buttons lock while moving.");
+  say(v->footer, sure_ ? "This ends the session and starts a new one." : "For closed courses.");
 
   ViewLive& l = v->live;
   const double ring = ring_g();
@@ -418,7 +416,7 @@ void Screens::fill_live(View* v) const {
   if (meter_.now(now_, &m)) {
     double total = sqrt(m.side * m.side + m.forward * m.forward);
     // Parked, the last digit would never rest, and the screen with it.
-    if (total < 0.03 && !locked()) total = m.side = m.forward = 0;
+    if (total < 0.03 && !moving_) total = m.side = m.forward = 0;
     say_g(l.total, sizeof(l.total), fmin(total, 9.99));
     l.has_dot = 1;
     l.dot = place(m.side, m.forward, ring);
@@ -693,9 +691,8 @@ bool Screens::refresh() {
   memset(&v, 0, sizeof(v));
   v.page = static_cast<uint8_t>(page_);
   v.accent = kept_.settings.accent;
-  v.locked = locked();
   v.chosen = -1;
-  v.focus = locked() ? -1 : static_cast<int8_t>(focus_);
+  v.focus = static_cast<int8_t>(focus_);
   say(v.keys, page_ == kSettingsPage ? "OPTION: LIVE" : "OPTION: SETTINGS");
   say_status(&v);
   switch (page_) {

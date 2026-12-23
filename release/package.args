@@ -30,7 +30,7 @@ A live g-force circle with your best corner, hardest braking and best launch.
 It checks the car's readings against the speed and the GPS before a best counts for all time.
 --text=
 --text
-For closed courses. Buttons lock while the car moves.
+For closed courses.
 --text=
 --text
 A first test version: not yet run in a car.

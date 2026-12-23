@@ -58,7 +58,6 @@ struct ViewSession {
 struct View {
   uint8_t page;  // PageKind
   uint8_t accent;
-  uint8_t locked;
   char status[40];
   uint8_t status_tone;
   char footer[64], keys[24];

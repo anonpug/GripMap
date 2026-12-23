@@ -52,7 +52,6 @@ class Screens {
   void collect();
   void turn_round();
   void record();
-  bool locked() const { return moving_; }
   double ring_g() const { return kept_.settings.ring ? 0.6 : 1.2; }
   void fill_live(View* v) const;
   void fill_best(View* v) const;
@@ -74,6 +73,7 @@ class Screens {
   Motion motion_;
   bool moving_;  // until the car is known to stand again
   bool car_data_, closing_, dirty_, failed_, all_time_, sure_;
+  uint64_t sure_at_;
   uint64_t save_from_;  // not more often than every few seconds
   PageKind page_;
   unsigned focus_;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (not released)
+
+- The buttons and all pages work while the car moves. Nothing is locked any more.
+- What asks for a second press forgets the first one after ten seconds.
+
 ## 0.2.0 (not released)
 
 - **Grip outline:** a line around the strongest forces of the session in every direction.

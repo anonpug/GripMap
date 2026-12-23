@@ -17,9 +17,8 @@ using nbt::ui::Fonts;
 namespace draw = nbt::ui::draw;
 
 const uint32_t kBg = 0x0d1013, kPanel = 0x1a1f23, kDial = 0x14191c, kField = 0x23292e,
-               kStroke = 0x3f484f, kWhite = 0xeff3f7, kGrey = 0xa6b0b9, kDim = 0x6b767f,
-               kCyan = 0x74cdef, kGreen = 0x9ee0a3, kAmber = 0xffb454, kRed = 0xef7777,
-               kOutline = 0x4d8aa1;
+               kStroke = 0x3f484f, kWhite = 0xeff3f7, kGrey = 0xa6b0b9, kCyan = 0x74cdef,
+               kGreen = 0x9ee0a3, kAmber = 0xffb454, kRed = 0xef7777, kOutline = 0x4d8aa1;
 const lv_text_align_t kLeft = LV_TEXT_ALIGN_LEFT, kRight = LV_TEXT_ALIGN_RIGHT,
                       kCenter = LV_TEXT_ALIGN_CENTER;
 
@@ -306,13 +305,13 @@ class Canvas {
   const lv_font_t* fitting(const char* s, int w, const lv_font_t* large, const lv_font_t* small) {
     return width(s, large) <= fit.px(w) ? large : small;
   }
-  void button(const Box& b, const char* label, bool focus, bool enabled, uint32_t stroke) {
+  void button(const Box& b, const char* label, bool focus, uint32_t stroke) {
     outlined(b, kField, stroke, 2);
     if (focus) {
       box(b.x + 4, b.y + 4, b.w - 8, b.h - 8, kCyan, 4);
       box(b.x + 7, b.y + 7, b.w - 14, b.h - 14, kField, 3);
     }
-    text(b.x, b.y + 24, b.w, label, enabled ? kWhite : kDim, fonts.item, kCenter);
+    text(b.x, b.y + 24, b.w, label, kWhite, fonts.item, kCenter);
   }
 
  private:
@@ -535,7 +534,7 @@ int Painter::draw(void* self, const nbt::ui::DrawContext& where) {
       break;
   }
   for (unsigned i = 0; i < v.button_count; ++i)
-    c.button(button_box(i, v.button_count), v.buttons[i], v.focus == static_cast<int>(i), !v.locked,
+    c.button(button_box(i, v.button_count), v.buttons[i], v.focus == static_cast<int>(i),
              v.chosen == static_cast<int>(i) ? color : kStroke);
   c.box(0, 433, 1280, 2, kStroke, 0);
   c.text(36, 457, 780, v.footer, kGrey, f.line, kLeft);
@@ -544,7 +543,7 @@ int Painter::draw(void* self, const nbt::ui::DrawContext& where) {
 }
 
 int Painter::hit(const View& v, int width, int height, int px, int py) {
-  if (width <= 0 || height <= 0 || v.locked) return -1;
+  if (width <= 0 || height <= 0) return -1;
   const Fit fit(width, height);
   const double x = (px - fit.ox) / fit.x, y = (py - fit.oy) / fit.y;
   if (v.page == kSettingsPage) {

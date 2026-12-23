@@ -55,25 +55,39 @@ int main() {
   }
   Bench b;
   b.d.noise = 0;
-  // While it moves: only the circle, nothing to press.
+  // While it moves everything works as it does parked.
   b.motion = kMoving;
   b.d.go(b.s.meter(), 0.3, 0, 5);
   b.d.go(b.s.meter(), -0.1, 0.35, 1);
   const View& v = b.pass();
-  CHECK(v.locked && v.focus == -1 && is(v.status, "Checking the readings"));
+  CHECK(v.focus == 0 && is(v.status, "Checking the readings"));
   CHECK(is(v.live.word, "Right turn") && is(v.live.more, "and light braking"));
   CHECK(v.live.dot.x > 250 && v.live.dot.y > 50);  // right and down
-  b.key(kTurnRight);
-  b.key(kPress);
-  b.key(kOptionKey);
-  CHECK(v.page == kLivePage && !b.s.closing());
-  b.motion = kStandingStill;
-  b.pass();
-  b.key(kOptionKey);
-  CHECK(v.page == kSettingsPage);
-  b.motion = kMoving;
-  b.pass();
-  CHECK(v.page == kLivePage);  // it drives off: back to the circle
+  static const PageKind kPages[] = {kBestPage, kTestPage, kSettingsPage};
+  for (unsigned i = 0; i < 3; ++i) {
+    b.key(kTurnRight, static_cast<int>(i) + 1);
+    b.key(kPress);
+    CHECK(v.page == kPages[i]);
+    b.d.go(b.s.meter(), 0, 0, 1);
+    CHECK(b.pass().page == kPages[i]);  // and stays while it drives on
+    if (i == 0) {
+      b.key(kTurnRight, 2);
+      b.key(kPress);
+      CHECK(v.page == kHistoryPage);
+      b.key(kBackKey);
+    }
+    if (i == 2) {
+      b.key(kPress);
+      CHECK(is(v.lines[0].value, "Electric Blue") && !b.s.wants_save(false));
+      CHECK(b.s.wants_save(true));  // on the disk at the next stop, or at the end
+      b.key(kPress, 5);
+    }
+    b.key(kBackKey);
+    CHECK(v.page == kLivePage && !b.s.closing());
+  }
+  b.s.tap(1);
+  CHECK(b.pass().page == kBestPage);
+  b.key(kBackKey);
 
   // Not one all-time best before the checks have passed; then they count.
   CHECK(b.s.all_time(kRightTurn).g == 0 && b.s.meter().session().best(kRightTurn).g > 0.3);
@@ -147,7 +161,7 @@ int main() {
   b.key(kBackKey);
   CHECK(b.s.closing());
 
-  // Reset asks once more; turning away or driving off takes it back.
+  // Reset asks once more; turning away or waiting takes it back.
   Bench z;
   z.drive(4);
   z.key(kPress);
@@ -156,9 +170,7 @@ int main() {
   z.key(kTurnLeft);
   CHECK(is(z.s.view().buttons[0], "Reset"));
   z.key(kPress);
-  z.motion = kMoving;
-  z.pass();
-  z.motion = kStandingStill;
+  z.d.now += 11000;
   z.pass();
   CHECK(is(z.s.view().buttons[0], "Reset") && z.s.meter().session().best(kBraking).g > 0);
   CHECK(z.s.view().live.outline_count >= 4);
@@ -253,13 +265,18 @@ int main() {
   w.key(kPress);  // Automatic again
   CHECK(w.s.all_time(kLeftTurn).g == left && w.s.all_time(kRightTurn).g == right);
 
-  // The speed stops coming on the road: the buttons stay locked.
-  w.motion = kMoving;
-  CHECK(w.pass().locked);
-  w.motion = kMotionUnknown;
-  CHECK(w.pass().locked);
-  w.motion = kStandingStill;
-  CHECK(!w.pass().locked);
+  // Reset works while it moves, or with no speed at all, with the same second press.
+  static const Motion kAny[] = {kMoving, kMotionUnknown};
+  for (unsigned i = 0; i < 2; ++i) {
+    Bench t;
+    t.drive(2);
+    t.motion = kAny[i];
+    t.key(kPress);
+    CHECK(is(t.s.view().buttons[0], "Press again"));
+    t.d.go(t.s.meter(), 0, 0, 1);
+    t.key(kPress);
+    CHECK(t.s.meter().session().best(kBraking).g == 0 && is(t.s.view().buttons[0], "Reset"));
+  }
 
   // Rough numbers from the speed never become all-time bests.
   Bench q;
@@ -292,7 +309,6 @@ int main() {
     r.d.now += 50;
     const View& w = r.pass();
     CHECK(w.focus >= -1 && w.focus < 6 && w.page <= kHistoryPage);
-    CHECK(!w.locked || w.page == kLivePage);
   }
   printf("test_screens: %u checks passed\n", checks_made);
 }
