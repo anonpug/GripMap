@@ -7,6 +7,7 @@
 - Going back puts the knob where it was.
 - In the History, a button that has nothing to do is dimmed.
 - The length of a session is the time driven, the same in Best and History. It no longer grows while the speed is missing.
+- Sensor check shows the right number of new readings a second. It showed up to a tenth too few.
 - The History starts at the top again when it gets shorter while it is open.
 - Left and right set by hand is no longer called a mismatch while the other check still runs.
 

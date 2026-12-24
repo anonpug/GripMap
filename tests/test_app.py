@@ -237,7 +237,7 @@ class UserLaunchTest(unittest.TestCase):
         self.tap(PRESS)  # the next color, while it moves
         self.speed = 0
         app.wait(r"motion: 1")
-        app.wait(r"feed: .*\"lateral\":3.00.* (9\d|100) in 10 s", timeout=15)
+        app.wait(r"feed: .*\"lateral\":3.00.* (9\d|10\d) in 10 s", timeout=15)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertEqual(self.saved()[1], "settings 2 0 0 0")
         app = self.start("memory: loaded")
