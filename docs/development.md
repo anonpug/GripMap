@@ -35,3 +35,12 @@ Raise `APP_SEQ` with every package you install, and keep the key out of the repo
 `src/core/meter.cpp`, class `Checker`. Over stretches of four seconds it adds up the forward reading and compares the sum with the change of speed. It takes each turn as a whole, from a few seconds before the GPS heading moves until it rests again, as the GPS can lag. Over that time it adds up the sideways reading divided by the speed and compares the sum with the change of the heading. A line through zero is fitted to at least six such pairs of both signs. Its slope is about 1 for m/s² and 9.8 for g, and its sign is the direction. A poor fit is not believed.
 
 `tests/test_meter.cpp` runs this on a simulated car: both units, every combination of directions, 1 to 20 readings a second and a speed that lags by up to a second. `tests/trip.hpp` adds random half-hour trips through a town with hills, a crooked sensor and a GPS that lags by up to three seconds or drops out; no check may come out wrong there. On readings that have nothing to do with the drive it is wrong at most once in a hundred drives.
+
+## Release
+
+NBTFoundry's [community catalog](https://github.com/NBTFoundry/community-apps) builds and signs the released package from a commit of this repository. For a new version:
+
+1. Set `release/version`, `CHANGELOG.md` and `release/notes/X.Y.Z.md`, and what `README.md` says was tried in a car.
+2. With CI green on `main`, open a pull request there that sets `commit` and `version` in `apps/gripmap.json`. The build is `make -j"$(nproc)" module BUILD_DIR=build`, the payload `build/nbt-gripmap.so`.
+
+`"assets": "legal"` puts the license notices in the package: the catalog refuses `--assets` in `release/package.args`, so `make package` gives it on the command line. Leave `"x86"` out until the app has run on an original NBT.

@@ -8,7 +8,7 @@
 
 <img src="docs/assets/live.png" alt="Grip Map in a right turn: 0.71 g, the dot and its trail on the circle, and the best of the session" width="960">
 
-> **Tried in one car so far**, with NBT Evo, where it works as far as its owner can tell. Other cars may send their g-forces differently or not at all: the sensor check on the first drive finds out. There is no release to download yet.
+> **Tried in one car so far**, with NBT Evo: version 0.2.1 worked there as far as its owner can tell. 1.0.0 has clearer screens and fixes, checked on a computer. Other cars may send their g-forces differently or not at all: the sensor check on the first drive finds out.
 
 *Previews of the iDrive screens with made-up numbers, not in-car photos.*
 
@@ -28,10 +28,12 @@
 
 ## Install
 
-Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) and opens from its **App Manager**. There is no published package yet: you can [build and sign your own](docs/development.md).
+Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) and opens from its **App Manager**. Once [NBTFoundry's community catalog](https://github.com/NBTFoundry/community-apps) has released it, it is in the **Apps** tab of the NBT Manager phone app. You can also [build and sign your own](docs/development.md).
 
-- **NBT Evo (iDrive 6):** builds, and NBT Manager's own checker accepts the package.
-- **Original NBT (Intel x86):** a separate package, checked the same way. NBT Manager's own support for this unit is in beta.
+- **NBT Evo (iDrive 6):** the released package is for this unit.
+- **Original NBT (Intel x86):** only by building it yourself. It has not run in such a car, and NBT Manager's own support for this unit is in beta.
+
+The catalog's package and one you signed yourself have different keys, so neither updates the other. Uninstalling one erases its bests and sessions.
 
 **Allow car data when NBT Manager asks:** without it there are no g-forces. The phone screen is optional.
 
