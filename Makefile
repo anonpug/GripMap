@@ -4,7 +4,6 @@
 #                     checks, the store, the screens, the launches, the package
 #   test-asan         the same (not the package) under AddressSanitizer and UBSan
 #   host              build/nbt-gripmap-host (Linux, X11)
-#               times with a full book, on this computer
 #   gallery           the screens as pictures in build/gallery
 #   module            build/nbt-gripmap.so, the head unit's payload:
 #                     NBT Evo, or with QNX_CPU=x86 the original NBT (then in
@@ -38,8 +37,8 @@ include $(NBT_SDK_DIR)/nbt-sdk.mk
 stamp = $(OBJ_DIR)/$(1).stamp
 
 CORE_SRC := $(wildcard src/core/*.cpp src/store/*.cpp) src/ui/screens.cpp
-APP_SRC := $(CORE_SRC) src/ui/paint.cpp src/app/phone.cpp src/main.cpp
-UNIT_TESTS := test_meter test_store test_screens
+APP_SRC := $(CORE_SRC) src/ui/paint.cpp src/app/phone.cpp src/app/cluster.cpp src/main.cpp
+UNIT_TESTS := test_cluster test_meter test_store test_screens
 DESK := $(UNIT_TESTS)
 
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc -DGRIP_VERSION='"$(APP_VERSION)"'

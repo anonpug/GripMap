@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "app/cluster.hpp"
 #include "app/phone.hpp"
 #include "app/repaint.hpp"
 #include "core/stamp.hpp"
@@ -97,6 +98,7 @@ class App {
       granted_ = car_.init();
       log_info("car data %s", granted_ ? "available" : "not granted");
       log_info("phone page %s", phone_.start() ? "on" : "off");
+      log_info("cluster and head-up display %s", cluster_.start() ? "granted" : "not granted");
     }
     screens_.tick(now, grip::kMotionUnknown, granted_ || !load);
     screens_.refresh();
@@ -126,6 +128,7 @@ class App {
   grip::Standstill still_;
   grip::CarClock clock_;
   grip::Phone phone_;
+  grip::Cluster cluster_;
   bool granted_, phone_failed_, due_, gave_up_;
   uint64_t drawn_at_, slowest_;
   grip::Motion told_;
@@ -253,6 +256,7 @@ int App::run() {
     show(now);
     if (lifecycle_.stopping()) break;
     tell_phone(now);
+    cluster_.update(screens_, now);
     if (screens_.wants_save(false)) {
       save();
       passed = monotonic_ms();
@@ -269,6 +273,7 @@ int App::run() {
       idle.waited(start, monotonic_ms());
     }
   }
+  cluster_.stop();
   if (screens_.wants_save(true)) save();
   return gave_up_ ? 1 : 0;
 }

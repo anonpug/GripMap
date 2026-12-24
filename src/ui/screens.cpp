@@ -11,7 +11,7 @@ namespace {
 const char* const kAccentNames[kAccents] = {"BMW Orange",  "Electric Blue", "Neon Green",
                                             "Ultraviolet", "Race Red",      "Racing Yellow"};
 const uint64_t kSureMs = 10000;  // for the second press of what asks once more
-enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kCheckRow, kBackRow };
+enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kClusterRow, kCheckRow, kBackRow };
 enum LiveButton { kBestButton, kHistoryButton, kResetButton, kSettingsButton };
 
 template <size_t N>
@@ -104,6 +104,7 @@ Screens::Screens(Disk& disk)
       failed_(false),
       all_time_(false),
       sure_(false),
+      cluster_(false),
       sure_at_(0),
       save_from_(0),
       page_(kLivePage),
@@ -383,6 +384,9 @@ void Screens::press() {
         s.side = static_cast<int8_t>(s.side == 0 ? 1 : s.side == 1 ? -1 : 0);
         meter_.set_side(s.side, now_);
         break;
+      case kClusterRow:
+        s.cluster = !s.cluster;
+        break;
       case kCheckRow:
         go(kCheckPage);
         return;
@@ -437,6 +441,22 @@ void Screens::say_status(View* v) const {
   }
 }
 
+/* The force on the car now, as every display shows it. */
+bool Screens::force(Moment* m) const {
+  if (!car_data_ || !meter_.now(now_, m)) return false;
+  // Parked, the last digit would never rest, and the screen with it.
+  if (sqrt(m->side * m->side + m->forward * m->forward) < 0.03 && !moving_)
+    m->side = m->forward = 0;
+  return true;
+}
+
+bool Screens::dot(ViewDot* out) const {
+  Moment m;
+  if (!force(&m) || !m.has_side || !m.has_forward) return false;
+  *out = place(m.side, m.forward, ring_g());
+  return true;
+}
+
 void Screens::fill_live(View* v) const {
   static const char* const kNames[] = {"Best", "History", "Reset", "Settings"};
   for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
@@ -446,15 +466,13 @@ void Screens::fill_live(View* v) const {
   ViewLive& l = v->live;
   const double ring = ring_g();
   Moment m;
-  const bool current = car_data_ && meter_.now(now_, &m);
+  const bool current = force(&m);
   say(v->footer, sure_                               ? "This ends the session and starts a new one."
                  : !current || checked() == kMatches ? "For closed courses."
                  : checked() == kNoMatch             ? "See Sensor check in Settings."
                                          : "A few stops and turns finish the sensor check.");
   if (current) {
-    double total = sqrt(m.side * m.side + m.forward * m.forward);
-    // Parked, the last digit would never rest, and the screen with it.
-    if (total < 0.03 && !moving_) total = m.side = m.forward = 0;
+    const double total = sqrt(m.side * m.side + m.forward * m.forward);
     say_g(l.total, sizeof(l.total), fmin(total, 9.99));
     l.has_dot = 1;
     l.dot = place(m.side, m.forward, ring);
@@ -703,8 +721,9 @@ void Screens::fill_check(View* v) const {
 }
 
 void Screens::fill_settings(View* v) const {
-  static const char* const kLabels[kSettingRows] = {"Accent color",   "Speed",        "Outer ring",
-                                                    "Left and right", "Sensor check", "Back"};
+  static const char* const kLabels[kSettingRows] = {
+      "Accent color",    "Speed",        "Outer ring", "Left and right",
+      "Cluster and HUD", "Sensor check", "Back"};
   // One line each in the source: the head unit's compiler takes a split one for a lost comma.
   // clang-format off
   static const char* const kNotes[kSettingRows] = {
@@ -712,6 +731,7 @@ void Screens::fill_settings(View* v) const {
       "How speeds are shown.",
       "0.6 g fills the circle in everyday driving. 1.2 g is for the track.",
       "Automatic uses the GPS. If the dot goes left in a right turn, choose Swapped. A change starts a new session.",
+      "Shows the circle in the instrument cluster or head-up display too, if the car offers it. First choose your car in NBT Manager: Settings, Display, HUD / KOMBI.",
       "Compares the car's g-forces with its speed and the GPS, so that you can trust the numbers.",
       "Back to the live circle."};
   // clang-format on
@@ -725,6 +745,8 @@ void Screens::fill_settings(View* v) const {
   say(v->lines[kUnitRow].value, s.metric ? "km/h" : "mph");
   say(v->lines[kRingRow].value, s.ring ? "0.6 g" : "1.2 g");
   say(v->lines[kSideRow].value, s.side == 0 ? "Automatic" : s.side == 1 ? "Normal" : "Swapped");
+  say(v->lines[kClusterRow].value, !s.cluster ? "Off" : cluster_ ? "On" : "On, not offered");
+  if (s.cluster && !cluster_) v->lines[kClusterRow].tone = kWarn;
   const Verdict found = checked();
   say(v->lines[kCheckRow].value, found == kMatches   ? "Passed"
                                  : found == kNoMatch ? "Does not match"

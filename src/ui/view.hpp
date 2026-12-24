@@ -15,7 +15,7 @@ enum PageKind { kLivePage, kBestPage, kCheckPage, kSettingsPage, kHistoryPage };
 enum Tone { kPlain, kMuted, kAccent, kGood, kWarn, kBad };
 
 static const unsigned kButtons = 4;
-static const unsigned kSettingRows = 6;
+static const unsigned kSettingRows = 7;
 static const unsigned kCheckRows = 6;
 static const unsigned kHistoryRows = 5;
 
@@ -68,7 +68,7 @@ struct View {
   int8_t focus;            // among the buttons or, in Settings, the rows
   ViewLive live;
   ViewGauge gauges[3];
-  ViewLine lines[kCheckRows];  // Sensor check: what the car sends. Settings: the rows
+  ViewLine lines[kSettingRows];  // Sensor check: what the car sends. Settings: the rows
   ViewLine checks[3];          // Sensor check
   uint8_t row_count;
   ViewSession rows[kHistoryRows];

@@ -75,11 +75,11 @@ int main() {
       CHECK(is(v.lines[0].value, "Electric Blue") && !b.s.wants_save(false));
       CHECK(b.s.wants_save(true));  // on the disk at the next stop, or at the end
       b.key(kPress, 5);
-      b.key(kTurnRight, 4);
+      b.key(kTurnRight, 5);
       b.key(kPress);
       CHECK(v.page == kCheckPage);
       b.key(kBackKey);
-      CHECK(v.page == kSettingsPage && v.focus == 4);
+      CHECK(v.page == kSettingsPage && v.focus == 5);
     }
     b.key(kBackKey);
     CHECK(v.page == kLivePage && !b.s.closing());
@@ -121,8 +121,8 @@ int main() {
 
   // The sensor check.
   b.key(kOptionKey);
-  CHECK(is(v.lines[4].value, "Passed"));
-  b.key(kTurnRight, 4);
+  CHECK(is(v.lines[5].value, "Passed"));
+  b.key(kTurnRight, 5);
   b.key(kPress);
   CHECK(v.page == kCheckPage && v.focus == 1 && is(v.checks[0].value, "matches the speed"));
   CHECK(is(v.checks[1].value, "matches the GPS") && is(v.checks[2].value, "m/s2"));
@@ -131,7 +131,7 @@ int main() {
   CHECK(is(v.checks[0].value, "0 of 6 speed changes") && is(v.checks[1].value, "0 of 6 turns"));
   b.key(kTurnRight);
   b.key(kPress);
-  CHECK(v.page == kSettingsPage && is(v.lines[4].value, "Not finished"));
+  CHECK(v.page == kSettingsPage && is(v.lines[5].value, "Not finished"));
   b.key(kBackKey);
   CHECK(v.page == kLivePage);
 
@@ -242,11 +242,39 @@ int main() {
   y.key(kOptionKey);
   y.key(kTurnRight, 3);
   y.key(kPress);
-  CHECK(is(y.s.view().lines[4].value, "Passed"));
-  y.key(kTurnRight);
+  CHECK(is(y.s.view().lines[5].value, "Passed"));
+  y.key(kTurnRight, 2);
   y.key(kPress);
   CHECK(y.s.view().page == kCheckPage && is(y.s.view().checks[1].value, "set by you"));
   CHECK(!strstr(y.s.view().note, "GPS") && strstr(y.s.view().note, "as you set them"));
+
+  // The dot for the cluster, on any page and only from a whole, current reading.
+  {
+    Bench h;
+    ViewDot dot;
+    CHECK(!h.s.dot(&dot));
+    h.d.noise = 0;
+    h.motion = kMoving;
+    h.d.go(h.s.meter(), 0.3, 0, 5);
+    h.d.go(h.s.meter(), -0.1, 0.35, 1);
+    const View& shown = h.pass();
+    CHECK(h.s.dot(&dot) && dot.x == shown.live.dot.x && dot.y == shown.live.dot.y && dot.x > 250);
+    h.key(kOptionKey);
+    h.key(kTurnRight, 4);
+    CHECK(is(shown.lines[4].label, "Cluster and HUD") && is(shown.lines[4].value, "Off"));
+    h.key(kPress);
+    CHECK(h.s.settings().cluster && is(shown.lines[4].value, "On, not offered"));
+    h.s.set_cluster(true);
+    h.pass();
+    CHECK(is(shown.lines[4].value, "On") && h.s.dot(&dot));
+    h.d.now += 10000;
+    h.pass();
+    CHECK(!h.s.dot(&dot));
+    h.s.meter().accel("{\"acceleration\":{\"lateral\":-3.00,\"longitudinal\":65535.00}}", 99999,
+                      h.d.now);
+    h.pass();
+    CHECK(!h.s.dot(&dot));
+  }
 
   // Half a reading is called that.
   Bench x;
@@ -353,7 +381,7 @@ int main() {
       r.motion = static_cast<Motion>((seed >> 20) % 3);
     r.d.now += 50;
     const View& w = r.pass();
-    CHECK(w.focus >= -1 && w.focus < 6 && w.page <= kHistoryPage);
+    CHECK(w.focus >= -1 && w.focus < static_cast<int>(kSettingRows) && w.page <= kHistoryPage);
   }
   printf("test_screens: %u checks passed\n", checks_made);
 }

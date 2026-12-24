@@ -54,6 +54,15 @@ Every button works at any time, also while the car moves. Leave them to a passen
 - **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way. The **Sensor check** is there too.
 - **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
 
+## In the cluster or head-up display
+
+Experimental, and not tried in a car yet. The circle, a cross and the dot, without numbers. It needs NBT Manager 0.54.0 or later and a car that NBT Manager can draw in.
+
+1. While parked, choose your car in NBT Manager under **Settings → Display → HUD / KOMBI**.
+2. In Grip Map, switch on **Settings → Cluster and HUD**. "Not offered" means that the car's display takes no drawings just now.
+
+It shows only while Grip Map is on the car's screen, and turn directions come first. On an F30 expect about two updates a second, an estimate from NBT Manager's code.
+
 ## On your phone
 
 Open **Grip Map → Phone page** in the NBT Manager phone app. It shows the bests, the sessions and the sensor check while Grip Map is on the car's screen. It is view only. While iDrive shows another screen, the phone keeps the last page, and the time at the top says of when it is.
@@ -64,7 +73,8 @@ Open **Grip Map → Phone page** in the NBT Manager phone app. It shows the best
 - **It records only while it is on the screen.** NBT Manager pauses an app when iDrive takes over.
 - **One odd reading is no best.** Two readings in a row have to reach it. Readings above 2 g are left out.
 - **A launch starts from a standstill.** Speeding up while rolling is not one.
-- **It reads four values:** the acceleration, the speed, the car's clock and the GPS heading, not your position. It sends the car nothing, and your bests stay on the head unit.
+- **It reads four values:** the acceleration, the speed, the car's clock and the GPS heading, not your position. Your bests stay on the head unit.
+- **It sends the car one thing at most:** the drawing for the cluster or head-up display, if you switch that on. NBT Manager calls this permission **send car commands**.
 - **Some cars send no forward reading.** The dot then uses the change in speed, which is rough, and braking and launches do not count for all time.
 
 [Build and package](docs/development.md) · [Test in the car](docs/car-test.md) · [Changelog](CHANGELOG.md) · [Credits and licences](legal/README.md) · [License](LICENSE) · [Disclaimer](DISCLAIMER.md)

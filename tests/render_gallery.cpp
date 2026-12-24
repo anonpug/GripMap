@@ -113,7 +113,7 @@ static void all(const char* dir, int width, int height) {
   d.go(a.meter(), 0, 0, 3);
   a.tick(d.now, kStandingStill, true);
   a.key(kOptionKey);
-  for (int i = 0; i < 4; ++i) a.key(kTurnRight);
+  for (int i = 0; i < 5; ++i) a.key(kTurnRight);
   a.key(kPress);
   s.take(a, "check-first");
   a.key(kBackKey), a.key(kBackKey);
@@ -147,13 +147,13 @@ static void all(const char* dir, int width, int height) {
   a.key(kBackKey), a.key(kTurnRight), a.key(kPress);
   s.take(a, "live-reset");
   a.key(kOptionKey);
-  for (int i = 0; i < 4; ++i) a.key(kTurnRight);
+  for (int i = 0; i < 5; ++i) a.key(kTurnRight);
   a.key(kPress);
   s.take(a, "check");
   a.key(kOptionKey);
-  for (int i = 0; i < 4; ++i) a.key(kTurnLeft);
+  for (int i = 0; i < 5; ++i) a.key(kTurnLeft);
   for (unsigned i = 0; i < kSettingRows; ++i) {
-    s.take(a, i ? "settings-other" : "settings");
+    s.take(a, i == 0 ? "settings" : i == 4 ? "settings-cluster" : "settings-other");
     for (int k = 0; i + 2 < kSettingRows && k < 6; ++k) a.key(kPress), s.take(a, "settings-other");
     a.key(kTurnRight);
   }
@@ -186,7 +186,7 @@ static void all(const char* dir, int width, int height) {
   w.tick(0, kStandingStill, true);
   w.key(kOptionKey);
   s.take(w, "wrong-settings");
-  for (int i = 0; i < 4; ++i) w.key(kTurnRight);
+  for (int i = 0; i < 5; ++i) w.key(kTurnRight);
   w.key(kPress);
   s.take(w, "wrong-check");
   w.key(kBackKey), w.key(kBackKey);
@@ -203,7 +203,7 @@ static void all(const char* dir, int width, int height) {
   s.take(w, "wide-history");
   w.key(kOptionKey);
   s.take(w, "wide-settings");
-  for (int i = 0; i < 4; ++i) w.key(kTurnRight);
+  for (int i = 0; i < 5; ++i) w.key(kTurnRight);
   w.key(kPress);
   s.take(w, "wide-check");
 

@@ -5,17 +5,19 @@
 # The payload is a module built with the NBT toolchain, run by NBT Manager's
 # nbt-runner. It reads four values of the car: its acceleration, its speed, the
 # GPS's heading (navigation.GPSExtendedInfo holds no position) and its clock.
-# It sends the car nothing. The phone's page only shows what it holds.
+# It sends the car nothing but the circle for the instrument cluster or head-up
+# display (hud), when its owner has switched that on. The phone's page only
+# shows what it holds.
 --app
 gripmap
 --compat
 nbt_6.5_armv7
 --bridge
-1.11
+1.26
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,live-settings,gamepad,touch,car-data,companion
+status,live-settings,gamepad,touch,car-data,companion,hud
 --bridge-cds
 driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo,vehicle.time
 --setting
@@ -28,6 +30,8 @@ Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 A live g-force circle with your best corner, hardest braking and best launch.
 --text
 Also a grip outline, a history of your sessions and a page on your phone.
+--text
+The circle can also go to the instrument cluster or head-up display (experimental).
 --text
 It checks the car's readings against the speed and the GPS before a best counts for all time.
 --text=

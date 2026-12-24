@@ -41,10 +41,10 @@ bool numbers(const char** at, const char* name, long* out, unsigned count, long 
 }  // namespace
 
 size_t write_memory(const Kept& k, char* out) {
-  int n = snprintf(out, kMemoryRoom, "gripmap 2\nsettings %d %d %d %d\nchecks %d %d %d %d %d\n",
+  int n = snprintf(out, kMemoryRoom, "gripmap 3\nsettings %d %d %d %d %d\nchecks %d %d %d %d %d\n",
                    k.settings.accent, k.settings.metric, k.settings.ring, k.settings.side,
-                   k.calibration.forward, k.calibration.side, k.calibration.in_g ? 1 : 0,
-                   k.calibration.forward_sign, k.calibration.side_sign);
+                   k.settings.cluster, k.calibration.forward, k.calibration.side,
+                   k.calibration.in_g ? 1 : 0, k.calibration.forward_sign, k.calibration.side_sign);
   for (unsigned i = 0; i < kBests; ++i)  // thousandths of g, tenths of km/h
     n += snprintf(out + n, kMemoryRoom - static_cast<size_t>(n), "best %d %d %d %lu\n",
                   whole(k.best[i].g * 1000), whole(k.best[i].from_kmh * 10),
@@ -67,7 +67,7 @@ Loaded read_memory(const char* text, size_t size, Kept* kept) {
   memcpy(copy, text, size);
   copy[size] = 0;
   const long version = strtol(copy + 8, NULL, 10);
-  if (version > 2) return kNewer;
+  if (version > 3) return kNewer;
   const char* end = strstr(copy, "\nend ");
   char sum[16] = "";
   if (end)
@@ -77,13 +77,15 @@ Loaded read_memory(const char* text, size_t size, Kept* kept) {
   const char* at = strchr(copy, '\n') + 1;
   Kept k;
   long v[8];
-  if (!numbers(&at, "settings", v, 4, -1, kAccents - 1) || v[0] < 0 || v[1] < 0 || v[1] > 1 ||
-      v[2] < 0 || v[2] > 1 || v[3] > 1)
+  v[4] = 0;  // not in versions 1 and 2
+  if (!numbers(&at, "settings", v, version < 3 ? 4 : 5, -1, kAccents - 1) || v[0] < 0 || v[1] < 0 ||
+      v[1] > 1 || v[2] < 0 || v[2] > 1 || v[3] > 1 || v[4] < 0 || v[4] > 1)
     return kDamaged;
   k.settings.accent = static_cast<uint8_t>(v[0]);
   k.settings.metric = static_cast<uint8_t>(v[1]);
   k.settings.ring = static_cast<uint8_t>(v[2]);
   k.settings.side = static_cast<int8_t>(v[3]);
+  k.settings.cluster = static_cast<uint8_t>(v[4]);
   if (!numbers(&at, "checks", v, 5, -1, kNoMatch) || v[0] < 0 || v[1] < 0 || v[2] < 0 || v[2] > 1 ||
       (v[3] != 1 && v[3] != -1) || (v[4] != 1 && v[4] != -1))
     return kDamaged;
@@ -100,7 +102,7 @@ Loaded read_memory(const char* text, size_t size, Kept* kept) {
     k.best[i].ms = static_cast<uint32_t>(v[3]);
   }
   // Version 1 had no sessions.
-  while (version == 2 && at < end && k.sessions < kHistory) {
+  while (version > 1 && at < end && k.sessions < kHistory) {
     if (!numbers(&at, "session", v, 8, 0, 99991231) || v[1] > 2359 || v[1] % 100 > 59 ||
         v[2] > 65535 || v[3] > 15)
       return kDamaged;

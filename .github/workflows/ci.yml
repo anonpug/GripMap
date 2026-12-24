@@ -81,11 +81,11 @@ jobs:
       # As the community catalog builds it: the same payload path.
       - run: make -C app -j"$(nproc)" module QNX_CPU=x86 BUILD_DIR=build-catalog
       # The packages of these very modules, signed with a throwaway key, against
-      # the verifier of the NBT Manager version in docs/compatibility.md.
+      # the verifier of NBT Manager 0.54.0, the first with bridge 1.26.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: NBTFoundry/manager
-          ref: 7d9a1b307270efee34dfd2ee1365fbbe16aaa5bc
+          ref: c5be18ae47f2bb312098a3f72aeb886e836af800
           path: manager
           persist-credentials: false
       - run: |

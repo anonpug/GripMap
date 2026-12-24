@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- **The circle in the instrument cluster or head-up display**, off by default: **Settings → Cluster and HUD**. Experimental, and not tried in a car yet. It needs NBT Manager 0.54.0 and its new permission to send car commands, which Grip Map uses only for this drawing.
+- Built with version 0.26.0 of the SDK.
+
 ## 1.0.0
 
 - **Clearer screens:** Best, History, Reset and Settings under the circle, and the knob starts on Best, not on Reset. Gas and brake stand above and below the circle.

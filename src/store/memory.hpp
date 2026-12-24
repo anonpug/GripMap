@@ -12,11 +12,12 @@ namespace grip {
 static const unsigned kAccents = 6;
 
 struct Settings {
-  uint8_t accent;  // 0 to kAccents - 1
-  uint8_t metric;  // km/h instead of mph
-  uint8_t ring;    // the outer ring: 0 is 1.2 g, 1 is 0.6 g
-  int8_t side;     // Meter::set_side
-  Settings() : accent(0), metric(0), ring(0), side(0) {}
+  uint8_t accent;   // 0 to kAccents - 1
+  uint8_t metric;   // km/h instead of mph
+  uint8_t ring;     // the outer ring: 0 is 1.2 g, 1 is 0.6 g
+  int8_t side;      // Meter::set_side
+  uint8_t cluster;  // the circle in the instrument cluster or head-up display too
+  Settings() : accent(0), metric(0), ring(0), side(0), cluster(0) {}
 };
 
 /* A session that is over, or the present one so far. */

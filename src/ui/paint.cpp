@@ -35,7 +35,7 @@ Box button_box(unsigned i, unsigned count) {
   return b;
 }
 Box setting_box(unsigned i) {
-  const Box b = {44, 69 + 58 * static_cast<int>(i), 752, 54};
+  const Box b = {44, 67 + 50 * static_cast<int>(i), 752, 48};
   return b;
 }
 
@@ -462,8 +462,8 @@ void draw_settings(Canvas& c, const View& v, uint32_t accent) {
   for (unsigned i = 0; i < kSettingRows; ++i) {
     const Box b = setting_box(i);
     if (v.focus == static_cast<int>(i)) c.outlined(b, kField, kCyan, 3);
-    c.text(64, b.y + 27, 340, v.lines[i].label, kWhite, f.item, kLeft);
-    c.text(410, b.y + 27, 366, v.lines[i].value, tone_color(v.lines[i].tone, accent, kWhite),
+    c.text(64, b.y + 24, 340, v.lines[i].label, kWhite, f.item, kLeft);
+    c.text(410, b.y + 24, 366, v.lines[i].value, tone_color(v.lines[i].tone, accent, kWhite),
            f.item, kRight);
   }
   c.outlined(card, kPanel, kStroke, 2);

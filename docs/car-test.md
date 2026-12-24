@@ -18,5 +18,6 @@ For a car that Grip Map has not been tried in. Take photos only while parked, or
 6. Close the app and open it again: the all-time bests and the settings are still there.
 7. **History**: the drive is listed with the right date and time.
 8. In the NBT Manager phone app, **Grip Map → Phone page** shows the same bests, and under *Sensor check* the same results as the car.
+9. **Cluster or head-up display.** While parked, choose the car in NBT Manager under **Settings → Display → HUD / KOMBI**, then switch on **Cluster and HUD** in Grip Map's Settings. Note whether it says "On" or "On, not offered", where the circle appears, whether it flickers, and how far the dot lags. Then start route guidance: the turns must take over. Close Grip Map: the circle must go.
 
 With the package's debug log switched on, the log has a line every ten seconds with the raw readings, their rate, both checks and the slowest frame.
