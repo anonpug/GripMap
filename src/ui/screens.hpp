@@ -40,13 +40,15 @@ class Screens {
   /* For the phone's page, which shows the same. */
   const Meter& meter() const { return meter_; }
   void fill_gauges(ViewGauge* gauges, bool all_time) const;
-  void fill_test(View* v) const;
+  void fill_check(View* v) const;
   void fill_session(ViewSession* row, unsigned index) const;
   void say_status(View* v) const;
   Stamp stamp() const { return stamp_; }
 
  private:
   void go(PageKind page);
+  Verdict checked() const;
+  unsigned long minutes() const;
   unsigned slots() const;
   void press();
   void collect();
@@ -76,7 +78,7 @@ class Screens {
   uint64_t sure_at_;
   uint64_t save_from_;  // not more often than every few seconds
   PageKind page_;
-  unsigned focus_;
+  unsigned focus_, live_focus_;  // the live page is left and found the same
   View view_;
 };
 

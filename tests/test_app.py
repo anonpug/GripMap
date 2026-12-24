@@ -251,12 +251,12 @@ class UserLaunchTest(unittest.TestCase):
         self.assertIn("text\tBest corner: nothing yet", self.widgets())
         self.speed, self.side = 57, 3.0
         self.until(lambda: any(w.startswith("text\tBest corner: 0.31 g") for w in self.widgets()), "no corner")
-        self.assertIn("text\tSome of this has not passed the checks: see Test.", self.widgets())
+        self.assertIn("text\tSome of this is from before the sensor check had passed.", self.widgets())
         self.events.write_text("1\tview\tHistory\n")
         self.until(lambda: any(re.match(r"list\trows\t[^\t]+\t1\t0\t0\tThis session: corner 0.31 [LR], .*not checked", w)
                                for w in self.widgets()), "no history")
-        self.events.write_text("1\tview\tHistory\n2\tview\tTest\n")
-        self.until(lambda: any(re.match(r"text\tGas and brake: \d of 6 speed changes", w) for w in self.widgets()), "no test")
+        self.events.write_text("1\tview\tHistory\n2\tview\tSensor check\n")
+        self.until(lambda: any(re.match(r"text\tGas and brake: \d of 6 speed changes", w) for w in self.widgets()), "no sensor check")
         self.events.write_text("3\tview\tnonsense\n4\treset\t\n5\tview\tAll time\n")
         self.until(lambda: "text\tBest corner: nothing yet" in self.widgets(), "no all time")
         self.assertLessEqual({w.split("\t")[0] for w in self.widgets()}, {"title", "text", "choice"})
@@ -269,7 +269,7 @@ class UserLaunchTest(unittest.TestCase):
         app = self.start()
         self.turn(1)
         self.tap(PRESS)
-        self.tap(BACK)  # from Best to the circle
+        self.tap(BACK)  # from History to the circle
         self.assertIsNone(app.proc.poll())
         self.tap(BACK)
         app.wait(r"BACK: closing", timeout=3)

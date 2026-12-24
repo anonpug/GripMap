@@ -112,9 +112,11 @@ static void all(const char* dir, int width, int height) {
   s.take(a, "no-permission");
   d.go(a.meter(), 0, 0, 3);
   a.tick(d.now, kStandingStill, true);
-  a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
-  s.take(a, "test-first");
-  a.key(kBackKey);
+  a.key(kOptionKey);
+  for (int i = 0; i < 4; ++i) a.key(kTurnRight);
+  a.key(kPress);
+  s.take(a, "check-first");
+  a.key(kBackKey), a.key(kBackKey);
   for (int i = 0; i < 4; ++i) d.block(a.meter()), a.tick(d.now, kMoving, true);
 
   a.meter().reset_session(d.now);
@@ -131,25 +133,28 @@ static void all(const char* dir, int width, int height) {
   d.go(a.meter(), 0, 0, 3);
   a.tick(d.now, kStandingStill, true);
   s.take(a, "live");
-  a.key(kTurnRight), a.key(kPress);
+  a.key(kPress);
   s.take(a, "best");
   a.key(kTurnRight), a.key(kPress);
-  a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
-  s.take(a, "best-clear");
-  a.key(kTurnLeft), a.key(kPress);
-  s.take(a, "history");
   a.key(kTurnRight), a.key(kPress);
+  s.take(a, "best-clear");
+  a.key(kBackKey), a.key(kTurnRight), a.key(kPress);
+  s.take(a, "history");
+  a.key(kPress);
   s.take(a, "history-older");
   a.key(kTurnRight), a.key(kPress);
   s.take(a, "history-clear");
-  a.key(kBackKey), a.key(kBackKey), a.key(kPress);
+  a.key(kBackKey), a.key(kTurnRight), a.key(kPress);
   s.take(a, "live-reset");
-  a.key(kTurnRight), a.key(kTurnRight), a.key(kPress);
-  s.take(a, "test");
   a.key(kOptionKey);
+  for (int i = 0; i < 4; ++i) a.key(kTurnRight);
+  a.key(kPress);
+  s.take(a, "check");
+  a.key(kOptionKey);
+  for (int i = 0; i < 4; ++i) a.key(kTurnLeft);
   for (unsigned i = 0; i < kSettingRows; ++i) {
     s.take(a, i ? "settings-other" : "settings");
-    for (int k = 0; i + 1 < kSettingRows && k < 6; ++k) a.key(kPress), s.take(a, "settings-other");
+    for (int k = 0; i + 2 < kSettingRows && k < 6; ++k) a.key(kPress), s.take(a, "settings-other");
     a.key(kTurnRight);
   }
   for (int i = 1; i < 6; ++i) {  // the accent colors on the dial
@@ -178,6 +183,13 @@ static void all(const char* dir, int width, int height) {
   put(other, wide);
   Screens w(other);
   CHECK(w.start(true, 0) == kLoaded);
+  w.tick(0, kStandingStill, true);
+  w.key(kOptionKey);
+  s.take(w, "wrong-settings");
+  for (int i = 0; i < 4; ++i) w.key(kTurnRight);
+  w.key(kPress);
+  s.take(w, "wrong-check");
+  w.key(kBackKey), w.key(kBackKey);
   for (uint64_t i = 1; i < 4; ++i) {
     w.meter().accel("{\"acceleration\":{\"lateral\":-19.40,\"longitudinal\":-19.40}}", i, 100 * i);
     w.meter().speed("{\"speedActual\":288}", i, 100 * i);
@@ -185,13 +197,15 @@ static void all(const char* dir, int width, int height) {
   }
   w.tick(400, kStandingStill, true);
   s.take(w, "wide-live");
-  w.key(kTurnRight), w.key(kPress), w.key(kTurnRight), w.key(kPress);
+  w.key(kPress), w.key(kTurnRight), w.key(kPress);
   s.take(w, "wide-best");
-  w.key(kTurnRight), w.key(kPress);
+  w.key(kBackKey), w.key(kTurnRight), w.key(kPress);
   s.take(w, "wide-history");
-  w.key(kBackKey);
-  w.key(kBackKey), w.key(kTurnRight), w.key(kTurnRight), w.key(kPress);
-  s.take(w, "wide-test");
+  w.key(kOptionKey);
+  s.take(w, "wide-settings");
+  for (int i = 0; i < 4; ++i) w.key(kTurnRight);
+  w.key(kPress);
+  s.take(w, "wide-check");
 
   // Half a reading, and one that needs the speed.
   FakeDisk third;

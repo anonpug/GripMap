@@ -8,7 +8,7 @@
 
 <img src="docs/assets/live.png" alt="Grip Map in a right turn: 0.71 g, the dot and its trail on the circle, and the best of the session" width="960">
 
-> **Not yet run in a car.** Everything has only been checked on a computer, with simulated drives. Whether your car sends its g-forces to iDrive, how often and in which unit is what the first drive finds out. There is no release to download so far.
+> **Tried in one car so far**, with NBT Evo, where it works as far as its owner can tell. Other cars may send their g-forces differently or not at all: the sensor check on the first drive finds out. There is no release to download yet.
 
 *Previews of the iDrive screens with made-up numbers, not in-car photos.*
 
@@ -18,11 +18,11 @@
 
 <img src="docs/assets/best.png" alt="Best corner, hardest braking and best launch with the speeds and times around them" width="960">
 
-**Test** · What the car sends, and whether it can be trusted.
+**Sensor check** · What the car sends, and whether it fits the way the car moves. In **Settings**.
 
-<img src="docs/assets/test.png" alt="The test page: raw readings, new readings per second, and checks against the speed and the GPS" width="960">
+<img src="docs/assets/check.png" alt="The sensor check: raw readings, new readings per second, and checks against the speed and the GPS" width="960">
 
-**History** · Your last 40 sessions, under **Best**. Yellow numbers are from before the readings had passed the checks.
+**History** · Your last 40 sessions. Yellow numbers are from before the sensor check had passed.
 
 <img src="docs/assets/history.png" alt="Five sessions with their dates, best corner, braking and launch in g, and minutes" width="960">
 
@@ -42,19 +42,19 @@ Nobody has written down what BMW's g-force readings mean, so Grip Map checks the
 - **Gas and brake:** what the readings add up to over a few seconds has to be the change in the car's speed. This also tells the unit.
 - **Left and right:** what they add up to in a turn has to be the angle the GPS saw the car turn.
 
-Drive a normal trip with Grip Map open, with a few stops and turns. Then park and open **Test**. Until the checks have passed the circle works, but no best counts for all time.
+Drive a normal trip with Grip Map open, with a few stops and turns. **Settings** shows when the sensor check has passed. Until then the circle works, but no best counts for all time.
 
 ## Use
 
 Every button works at any time, also while the car moves. Leave them to a passenger then, and keep your eyes on the road.
 
-- **Reset** ends the session and starts a new one, after a second press within ten seconds. **Best** shows the best moments and leads to the **History**. **Test** checks the readings, as above.
-- **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way.
+- **Best** shows the best moments and **History** the last sessions. **Reset** ends the session and starts a new one, after a second press within ten seconds.
+- **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way. The **Sensor check** is there too.
 - **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
 
 ## On your phone
 
-Open **Grip Map → Phone page** in the NBT Manager phone app. It shows the bests, the sessions and the test results while Grip Map is on the car's screen. It is view only. While iDrive shows another screen, the phone keeps the last page, and the time at the top says of when it is.
+Open **Grip Map → Phone page** in the NBT Manager phone app. It shows the bests, the sessions and the sensor check while Grip Map is on the car's screen. It is view only. While iDrive shows another screen, the phone keeps the last page, and the time at the top says of when it is.
 
 ## Good to know
 

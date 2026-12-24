@@ -18,7 +18,8 @@ namespace draw = nbt::ui::draw;
 
 const uint32_t kBg = 0x0d1013, kPanel = 0x1a1f23, kDial = 0x14191c, kField = 0x23292e,
                kStroke = 0x3f484f, kWhite = 0xeff3f7, kGrey = 0xa6b0b9, kCyan = 0x74cdef,
-               kGreen = 0x9ee0a3, kAmber = 0xffb454, kRed = 0xef7777, kOutline = 0x4d8aa1;
+               kGreen = 0x9ee0a3, kAmber = 0xffb454, kRed = 0xef7777, kOutline = 0x4d8aa1,
+               kIdle = 0x6b757d;
 const lv_text_align_t kLeft = LV_TEXT_ALIGN_LEFT, kRight = LV_TEXT_ALIGN_RIGHT,
                       kCenter = LV_TEXT_ALIGN_CENTER;
 
@@ -34,7 +35,7 @@ Box button_box(unsigned i, unsigned count) {
   return b;
 }
 Box setting_box(unsigned i) {
-  const Box b = {44, 70 + 68 * static_cast<int>(i), 752, 64};
+  const Box b = {44, 69 + 58 * static_cast<int>(i), 752, 54};
   return b;
 }
 
@@ -154,7 +155,7 @@ void paint_dial(lv_event_t* e) {
   const ViewLive& v = *dial.live;
   const lv_area_t a = area_of(lv_event_get_current_target_obj(e));
   const double u = (a.x2 - a.x1 + 1) / static_cast<double>(kDialBox.w);
-  const double x = (a.x1 + a.x2) / 2.0, y = (a.y1 + a.y2) / 2.0, r = 124 * u;
+  const double x = (a.x1 + a.x2) / 2.0, y = (a.y1 + a.y2) / 2.0, r = 108 * u;
   Pen pen(e);
   pen.disc(x, y, r, kDial);
   for (int i = 1; i <= 3; ++i) pen.ring(x, y, r * i / 3, 2 * u, kStroke);
@@ -305,13 +306,13 @@ class Canvas {
   const lv_font_t* fitting(const char* s, int w, const lv_font_t* large, const lv_font_t* small) {
     return width(s, large) <= fit.px(w) ? large : small;
   }
-  void button(const Box& b, const char* label, bool focus, uint32_t stroke) {
+  void button(const Box& b, const char* label, bool focus, bool idle, uint32_t stroke) {
     outlined(b, kField, stroke, 2);
     if (focus) {
       box(b.x + 4, b.y + 4, b.w - 8, b.h - 8, kCyan, 4);
       box(b.x + 7, b.y + 7, b.w - 14, b.h - 14, kField, 3);
     }
-    text(b.x, b.y + 24, b.w, label, kWhite, fonts.item, kCenter);
+    text(b.x, b.y + 24, b.w, label, idle ? kIdle : kWhite, fonts.item, kCenter);
   }
 
  private:
@@ -376,9 +377,9 @@ void draw_live(Canvas& c, const View& v, uint32_t accent, Dial* dial) {
   dial->live = &l;
   dial->accent = accent;
   c.art(kDialBox, paint_dial, dial, 0);
-  c.text(394, 85, 100, "GAS", kGrey, f.line, kLeft);
+  c.text(568, 83, 120, "GAS", kGrey, f.line, kCenter);
   c.text(394, 210, 100, "LEFT", kGrey, f.line, kLeft);
-  c.text(394, 335, 110, "BRAKE", kGrey, f.line, kLeft);
+  c.text(568, 339, 120, "BRAKE", kGrey, f.line, kCenter);
   c.text(764, 210, 100, "RIGHT", kGrey, f.line, kRight);
   c.text(764, 335, 100, l.ring, kGrey, f.line, kRight);
 
@@ -422,14 +423,14 @@ void draw_lines(Canvas& c, int x, int y, int w, int step, const ViewLine* lines,
   }
 }
 
-void draw_test(Canvas& c, const View& v, uint32_t accent) {
+void draw_check(Canvas& c, const View& v, uint32_t accent) {
   const Fonts& f = c.fonts;
   const Box sent = {36, 60, 560, 300}, checks = {608, 60, 636, 300};
   c.outlined(sent, kPanel, kStroke, 2);
-  c.text(60, 85, 512, "WHAT THE CAR SENDS", kGrey, f.line, kLeft);
-  draw_lines(c, 60, 128, 512, 41, v.lines, kTestRows, accent);
+  c.text(60, 85, 512, "READINGS FROM THE CAR", kGrey, f.line, kLeft);
+  draw_lines(c, 60, 128, 512, 41, v.lines, kCheckRows, accent);
   c.outlined(checks, kPanel, kStroke, 2);
-  c.text(632, 85, 588, "CAN IT BE TRUSTED?", kGrey, f.line, kLeft);
+  c.text(632, 85, 588, "SENSOR CHECK", kGrey, f.line, kLeft);
   draw_lines(c, 632, 128, 588, 41, v.checks, 3, accent);
   c.box(632, 238, 588, 2, kStroke, 0);
   c.paragraph(632, 248, 588, v.note, kWhite, 3);
@@ -461,8 +462,8 @@ void draw_settings(Canvas& c, const View& v, uint32_t accent) {
   for (unsigned i = 0; i < kSettingRows; ++i) {
     const Box b = setting_box(i);
     if (v.focus == static_cast<int>(i)) c.outlined(b, kField, kCyan, 3);
-    c.text(64, b.y + 32, 340, v.lines[i].label, kWhite, f.item, kLeft);
-    c.text(410, b.y + 32, 366, v.lines[i].value, tone_color(v.lines[i].tone, accent, kWhite),
+    c.text(64, b.y + 27, 340, v.lines[i].label, kWhite, f.item, kLeft);
+    c.text(410, b.y + 27, 366, v.lines[i].value, tone_color(v.lines[i].tone, accent, kWhite),
            f.item, kRight);
   }
   c.outlined(card, kPanel, kStroke, 2);
@@ -523,8 +524,8 @@ int Painter::draw(void* self, const nbt::ui::DrawContext& where) {
     case kBestPage:
       draw_best(c, v, color, gauges);
       break;
-    case kTestPage:
-      draw_test(c, v, color);
+    case kCheckPage:
+      draw_check(c, v, color);
       break;
     case kHistoryPage:
       draw_history(c, v);
@@ -535,7 +536,7 @@ int Painter::draw(void* self, const nbt::ui::DrawContext& where) {
   }
   for (unsigned i = 0; i < v.button_count; ++i)
     c.button(button_box(i, v.button_count), v.buttons[i], v.focus == static_cast<int>(i),
-             v.chosen == static_cast<int>(i) ? color : kStroke);
+             v.idle[i] != 0, v.chosen == static_cast<int>(i) ? color : kStroke);
   c.box(0, 433, 1280, 2, kStroke, 0);
   c.text(36, 457, 780, v.footer, kGrey, f.line, kLeft);
   c.text(830, 457, 414, v.keys, kGrey, f.line, kRight);

@@ -63,31 +63,32 @@ int main() {
   CHECK(v.focus == 0 && is(v.status, "Checking the readings"));
   CHECK(is(v.live.word, "Right turn") && is(v.live.more, "and light braking"));
   CHECK(v.live.dot.x > 250 && v.live.dot.y > 50);  // right and down
-  static const PageKind kPages[] = {kBestPage, kTestPage, kSettingsPage};
+  static const PageKind kPages[] = {kBestPage, kHistoryPage, kSettingsPage};
   for (unsigned i = 0; i < 3; ++i) {
-    b.key(kTurnRight, static_cast<int>(i) + 1);
+    if (i) b.key(kTurnRight, static_cast<int>(i));  // the knob is where it was
     b.key(kPress);
     CHECK(v.page == kPages[i]);
     b.d.go(b.s.meter(), 0, 0, 1);
     CHECK(b.pass().page == kPages[i]);  // and stays while it drives on
-    if (i == 0) {
-      b.key(kTurnRight, 2);
-      b.key(kPress);
-      CHECK(v.page == kHistoryPage);
-      b.key(kBackKey);
-    }
     if (i == 2) {
       b.key(kPress);
       CHECK(is(v.lines[0].value, "Electric Blue") && !b.s.wants_save(false));
       CHECK(b.s.wants_save(true));  // on the disk at the next stop, or at the end
       b.key(kPress, 5);
+      b.key(kTurnRight, 4);
+      b.key(kPress);
+      CHECK(v.page == kCheckPage);
+      b.key(kBackKey);
+      CHECK(v.page == kSettingsPage && v.focus == 4);
     }
     b.key(kBackKey);
     CHECK(v.page == kLivePage && !b.s.closing());
   }
-  b.s.tap(1);
+  CHECK(v.focus == 3);
+  b.s.tap(0);
   CHECK(b.pass().page == kBestPage);
   b.key(kBackKey);
+  CHECK(v.focus == 0 && is(v.footer, "A few stops and turns finish the sensor check."));
 
   // Not one all-time best before the checks have passed; then they count.
   CHECK(b.s.all_time(kRightTurn).g == 0 && b.s.meter().session().best(kRightTurn).g > 0.3);
@@ -96,7 +97,7 @@ int main() {
   CHECK(b.s.all_time(kBraking).g > 0.35 && b.s.all_time(kLaunch).g > 0.2);
 
   // The best moments.
-  b.key(kTurnRight);
+  CHECK(is(v.footer, "For closed courses."));
   b.key(kPress);
   CHECK(v.page == kBestPage && is(v.gauges[1].value, "0.40") && is(v.gauges[2].value, "0.30"));
   CHECK(is(v.gauges[0].title, "BEST CORNER") && v.chosen == 0);
@@ -104,12 +105,12 @@ int main() {
   b.key(kPress);
   CHECK(v.chosen == 1 && is(v.gauges[1].value, "0.40"));
   // Clearing asks once more, and a turn takes it back.
-  b.key(kTurnRight, 2);
+  b.key(kTurnRight);
   b.key(kPress);
-  CHECK(is(v.buttons[3], "Press again"));
+  CHECK(is(v.buttons[2], "Press again"));
   b.key(kTurnLeft);
   b.key(kTurnRight);
-  CHECK(is(v.buttons[3], "Clear") && b.s.all_time(kBraking).g > 0);
+  CHECK(is(v.buttons[2], "Clear") && b.s.all_time(kBraking).g > 0);
   b.key(kPress, 2);
   CHECK(b.s.all_time(kBraking).g == 0 && is(v.gauges[1].value, "-"));
   b.pass();
@@ -118,15 +119,20 @@ int main() {
   b.key(kBackKey);
   CHECK(v.page == kLivePage && !b.s.closing());
 
-  // The test page.
-  b.key(kTurnRight, 2);
+  // The sensor check.
+  b.key(kOptionKey);
+  CHECK(is(v.lines[4].value, "Passed"));
+  b.key(kTurnRight, 4);
   b.key(kPress);
-  CHECK(v.page == kTestPage && is(v.checks[0].value, "matches the speed"));
+  CHECK(v.page == kCheckPage && v.focus == 1 && is(v.checks[0].value, "matches the speed"));
   CHECK(is(v.checks[1].value, "matches the GPS") && is(v.checks[2].value, "m/s2"));
+  b.key(kTurnLeft);
   b.key(kPress, 2);
   CHECK(is(v.checks[0].value, "0 of 6 speed changes") && is(v.checks[1].value, "0 of 6 turns"));
   b.key(kTurnRight);
   b.key(kPress);
+  CHECK(v.page == kSettingsPage && is(v.lines[4].value, "Not finished"));
+  b.key(kBackKey);
   CHECK(v.page == kLivePage);
 
   // Settings, and all of it again after a restart.
@@ -164,15 +170,16 @@ int main() {
   // Reset asks once more; turning away or waiting takes it back.
   Bench z;
   z.drive(4);
+  z.key(kTurnRight, 2);
   z.key(kPress);
-  CHECK(is(z.s.view().buttons[0], "Press again") && z.s.meter().session().best(kBraking).g > 0);
+  CHECK(is(z.s.view().buttons[2], "Press again") && z.s.meter().session().best(kBraking).g > 0);
   z.key(kTurnRight);
   z.key(kTurnLeft);
-  CHECK(is(z.s.view().buttons[0], "Reset"));
+  CHECK(is(z.s.view().buttons[2], "Reset"));
   z.key(kPress);
   z.d.now += 11000;
   z.pass();
-  CHECK(is(z.s.view().buttons[0], "Reset") && z.s.meter().session().best(kBraking).g > 0);
+  CHECK(is(z.s.view().buttons[2], "Reset") && z.s.meter().session().best(kBraking).g > 0);
   CHECK(z.s.view().live.outline_count >= 4);
   CHECK(z.s.sessions() == 1);
   z.key(kPress, 2);
@@ -188,18 +195,17 @@ int main() {
   }
   CHECK(z.s.sessions() == 7);
   z.drive(1);
-  z.key(kTurnRight);
-  z.key(kPress);
-  z.key(kTurnRight, 2);
+  z.key(kTurnLeft);
   z.key(kPress);
   const View& h = z.s.view();
   CHECK(h.page == kHistoryPage && h.row_count == 5 && is(h.status, "1 to 5 of 8"));
   CHECK(is(h.rows[0].when, "This session") && is(h.rows[1].when, "12/29/2026 9:05 AM"));
   CHECK(!strncmp(h.rows[1].corner, "0.3", 3) && strlen(h.rows[1].corner) == 6);
   CHECK(h.rows[1].checked[0] && h.rows[1].checked[1] && is(h.rows[1].minutes, "1 min"));
-  z.key(kTurnRight);
+  CHECK(h.focus == 1 && h.idle[0] && !h.idle[1] && !h.idle[2]);
   z.key(kPress, 3);  // Older, as far as it goes
   CHECK(h.row_count == 3 && is(h.status, "6 to 8 of 8") && is(h.rows[2].when, "Date not known"));
+  CHECK(!h.idle[0] && h.idle[1]);
   z.save();
   Screens later(z.disk);
   CHECK(later.start(true, 5000) == kLoaded && later.sessions() == 8);
@@ -208,10 +214,12 @@ int main() {
   CHECK(is(h.buttons[2], "Press again") && z.s.sessions() == 8);
   z.key(kPress);
   CHECK(z.s.sessions() == 1 && h.row_count == 1 && is(h.rows[0].when, "This session"));
+  CHECK(h.idle[0] && h.idle[1] && h.idle[2]);
+  z.key(kPress);  // nothing left to clear: it does not ask
+  CHECK(is(h.buttons[2], "Clear") && z.s.sessions() == 1);
   z.key(kBackKey);
-  CHECK(h.page == kBestPage);
+  CHECK(h.page == kLivePage && h.focus == 1);
   // No more than there is room for.
-  z.key(kBackKey);
   for (int i = 0; i < 45; ++i) z.drive(1), z.s.meter().reset_session(z.d.now);
   CHECK(z.s.sessions() == kHistory);
 
@@ -234,19 +242,19 @@ int main() {
   y.key(kOptionKey);
   y.key(kTurnRight, 3);
   y.key(kPress);
-  y.key(kBackKey);
-  y.key(kTurnRight, 2);
+  CHECK(is(y.s.view().lines[4].value, "Passed"));
+  y.key(kTurnRight);
   y.key(kPress);
-  CHECK(y.s.view().page == kTestPage && is(y.s.view().checks[1].value, "set by you"));
+  CHECK(y.s.view().page == kCheckPage && is(y.s.view().checks[1].value, "set by you"));
   CHECK(!strstr(y.s.view().note, "GPS") && strstr(y.s.view().note, "as you set them"));
 
   // Half a reading is called that.
   Bench x;
   x.d.now += 1000;
   x.s.meter().accel("{\"acceleration\":{\"lateral\":-3.00,\"longitudinal\":65535.00}}", 1, x.d.now);
-  CHECK(is(x.pass().live.more, "forward is not sent"));
+  CHECK(is(x.pass().live.more, "no forward reading"));
   x.s.meter().accel("{\"acceleration\":{\"lateral\":65535.00,\"longitudinal\":3.00}}", 2, x.d.now);
-  CHECK(is(x.pass().live.more, "sideways is not sent"));
+  CHECK(is(x.pass().live.more, "no sideways reading"));
 
   // Swapped sides swap the all-time turns too, there and back.
   Bench w;
@@ -271,11 +279,12 @@ int main() {
     Bench t;
     t.drive(2);
     t.motion = kAny[i];
+    t.key(kTurnRight, 2);
     t.key(kPress);
-    CHECK(is(t.s.view().buttons[0], "Press again"));
+    CHECK(is(t.s.view().buttons[2], "Press again"));
     t.d.go(t.s.meter(), 0, 0, 1);
     t.key(kPress);
-    CHECK(t.s.meter().session().best(kBraking).g == 0 && is(t.s.view().buttons[0], "Reset"));
+    CHECK(t.s.meter().session().best(kBraking).g == 0 && is(t.s.view().buttons[2], "Reset"));
   }
 
   // Rough numbers from the speed never become all-time bests.
@@ -292,6 +301,42 @@ int main() {
   q.d.go(q.s.meter(), 0, 0, 3);
   q.pass();
   CHECK(q.s.all_time(kBraking).g == braking);
+
+  // A history that gets shorter while its last page is open starts at the top.
+  {
+    Kept many;
+    many.sessions = 12;
+    for (unsigned i = 0; i < many.sessions; ++i) many.history[i].g[kBraking] = 0.4;
+    char text[kMemoryRoom];
+    const size_t size = write_memory(many, text);
+    Bench o;
+    o.disk.files["gripmap.dat"].assign(text, text + size);
+    Screens t(o.disk);
+    CHECK(t.start(true, 0) == kLoaded && t.sessions() == 12);
+    t.key(kTurnRight), t.key(kPress), t.key(kPress), t.key(kPress);
+    t.refresh();
+    CHECK(is(t.view().status, "11 to 12 of 12"));
+    Drive g;
+    g.noise = 0;
+    g.scale = 1 / kGravity;  // the unit was taken wrong: none of the sessions stands
+    for (int i = 0; i < 4; ++i) {
+      g.block(t.meter());
+      t.tick(g.now, kMoving, true);
+      t.refresh();
+      CHECK(t.view().row_count > 0 || t.sessions() == 0);
+    }
+    CHECK(t.sessions() == 1 && is(t.view().status, "1 to 1 of 1"));
+  }
+
+  // A speed that stops coming does not make the session longer.
+  Bench c;
+  c.drive(1);
+  c.motion = kMoving;
+  c.pass();
+  c.motion = kMotionUnknown;
+  c.d.now += 600000;
+  c.key(kPress);
+  CHECK(c.s.view().page == kBestPage && is(c.s.view().footer, "1 min driven"));
 
   // Any keys in any order.
   Bench r;

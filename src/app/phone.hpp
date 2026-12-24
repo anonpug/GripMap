@@ -22,11 +22,11 @@ class Phone {
  private:
   Phone(const Phone&);
   Phone& operator=(const Phone&);
-  enum View { kSession, kAllTime, kHistoryList, kTest, kViews };
+  enum View { kSession, kAllTime, kHistoryList, kCheck, kViews };
   void build(const Screens& screens);
   void bests(const Screens& screens, bool all_time);
   void history(const Screens& screens);
-  void test(const Screens& screens);
+  void check(const Screens& screens);
 
   nbt::app::Companion page_;
   unsigned view_, first_;

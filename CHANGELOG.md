@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0
+
+- **Clearer screens:** Best, History, Reset and Settings under the circle, and the knob starts on Best, not on Reset. Gas and brake stand above and below the circle.
+- **Test is now Sensor check**, in Settings, which also shows whether it has passed. The circle's page says what is missing until then.
+- Going back puts the knob where it was.
+- In the History, a button that has nothing to do is dimmed.
+- The length of a session is the time driven, the same in Best and History. It no longer grows while the speed is missing.
+- The History starts at the top again when it gets shorter while it is open.
+- Left and right set by hand is no longer called a mismatch while the other check still runs.
+
 ## 0.2.1 (not released)
 
 - The buttons and all pages work while the car moves. Nothing is locked any more.

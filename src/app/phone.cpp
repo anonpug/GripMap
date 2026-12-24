@@ -7,7 +7,7 @@
 
 namespace grip {
 namespace {
-const char* const kNames[] = {"Session", "All time", "History", "Test"};
+const char* const kNames[] = {"Session", "All time", "History", "Sensor check"};
 const unsigned kRows = 12;  // of the history at a time: well inside the page's 4 KiB
 }  // namespace
 
@@ -57,8 +57,8 @@ void Phone::build(const Screens& s) {
   s.say_status(&v);
   page_.text(v.status);
   page_.choice("view", "Show", kNames[view_], kNames, kViews);
-  if (view_ == kTest)
-    test(s);
+  if (view_ == kCheck)
+    check(s);
   else if (view_ == kHistoryList)
     history(s);
   else
@@ -84,9 +84,9 @@ void Phone::bests(const Screens& s, bool all_time) {
   for (unsigned i = 0; i < kBests; ++i)
     trusted = trusted && (m.session().best(i).g <= 0 || m.trusted(i));
   if (!all_time && !trusted)
-    page_.text("Some of this has not passed the checks: see Test.");
+    page_.text("Some of this is from before the sensor check had passed.");
   else if (all_time)
-    page_.text("Counts only readings that passed the checks.");
+    page_.text("Counts only readings that passed the sensor check.");
 }
 
 void Phone::history(const Screens& s) {
@@ -111,16 +111,16 @@ void Phone::history(const Screens& s) {
     page_.text("No sessions yet.");
 }
 
-void Phone::test(const Screens& s) {
+void Phone::check(const Screens& s) {
   static grip::View v;
   memset(&v, 0, sizeof(v));
-  s.fill_test(&v);
+  s.fill_check(&v);
   char text[121];
   for (unsigned i = 0; i < 3; ++i) {
     snprintf(text, sizeof(text), "%s: %s", v.checks[i].label, v.checks[i].value);
     page_.text(text);
   }
-  for (unsigned i = 0; i < kTestRows; ++i) {
+  for (unsigned i = 0; i < kCheckRows; ++i) {
     snprintf(text, sizeof(text), "%s: %s", v.lines[i].label, v.lines[i].value);
     page_.text(text);
   }
