@@ -241,7 +241,7 @@ class UserLaunchTest(unittest.TestCase):
         self.tap(PRESS)  # Settings
         self.tap(PRESS)  # the next accent color
         app.wait(r"saved in", timeout=8)
-        self.assertEqual(self.saved()[:2], ["gripmap 3", "settings 1 0 0 0 0"])
+        self.assertEqual(self.saved()[:2], ["gripmap 3", "settings 1 0 0 0 0 0"])
         self.speed, self.side = 57, 3.0
         app.wait(r"motion: 2")
         time.sleep(0.2)
@@ -250,7 +250,7 @@ class UserLaunchTest(unittest.TestCase):
         app.wait(r"motion: 1")
         app.wait(r"feed: .*\"lateral\":3.00.* (9\d|10\d) in 10 s", timeout=15)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
-        self.assertEqual(self.saved()[1], "settings 2 0 0 0 0")
+        self.assertEqual(self.saved()[1], "settings 2 0 0 0 0 0")
         app = self.start("memory: loaded")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
@@ -302,7 +302,7 @@ class UserLaunchTest(unittest.TestCase):
         self.hud.settimeout(3)
         self.turn(3)
         self.tap(PRESS)
-        self.turn(4)
+        self.turn(5)
         self.tap(PRESS)
         self.offer(31)
         def newest():  # past what was sent before the last press

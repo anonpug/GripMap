@@ -15,7 +15,7 @@ enum PageKind { kLivePage, kBestPage, kCheckPage, kSettingsPage, kHistoryPage };
 enum Tone { kPlain, kMuted, kAccent, kGood, kWarn, kBad };
 
 static const unsigned kButtons = 4;
-static const unsigned kSettingRows = 7;
+static const unsigned kSettingRows = 8;
 static const unsigned kCheckRows = 6;
 static const unsigned kHistoryRows = 5;
 
@@ -32,6 +32,7 @@ struct ViewDot {
 struct ViewLive {
   char total[8];
   char word[24], more[32], speed[16];
+  uint8_t labels;  // what each direction stands for, in words around the circle
   uint8_t has_dot;
   ViewDot dot;
   uint16_t trail_count;

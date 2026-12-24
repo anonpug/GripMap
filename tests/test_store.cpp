@@ -20,6 +20,7 @@ static Kept some(int n) {
   k.settings.accent = static_cast<uint8_t>(n % 6);
   k.settings.metric = 1;
   k.settings.side = -1;
+  k.settings.labels = static_cast<uint8_t>(n % 2);
   k.settings.cluster = static_cast<uint8_t>(n % kLooks);
   k.calibration.forward = kMatches;
   k.calibration.side = kNoMatch;
@@ -91,9 +92,10 @@ int main() {
         "gripmap 2\nsettings 2 1 1 -1\nchecks 1 1 0 1 -1\nbest 512 640 640 0\nbest 0 0 0 0\n"
         "best 0 0 0 0\nbest 0 0 0 0\nsession 20261223 1541 12 15 512 0 0 0\n");
     CHECK(read_memory(last.data(), last.size(), &was) == kLoaded);
-    CHECK(was.settings.accent == 2 && was.settings.side == -1 && !was.settings.cluster);
+    CHECK(was.settings.accent == 2 && was.settings.side == -1 && !was.settings.cluster &&
+          !was.settings.labels);
     CHECK(was.sessions == 1 && was.history[0].minutes == 12);
-    CHECK(text(was).compare(0, 32, "gripmap 3\nsettings 2 1 1 -1 0\nch") == 0);
+    CHECK(text(was).compare(0, 34, "gripmap 3\nsettings 2 1 1 -1 0 0\nch") == 0);
     CHECK(read_memory(old.data(), old.size(), &was) == kLoaded);
     CHECK(was.settings.accent == 1 && was.best[kLeftTurn].g == 0.512 && !was.sessions);
     // As much as there can be fits.

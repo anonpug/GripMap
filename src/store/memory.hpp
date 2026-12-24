@@ -18,7 +18,8 @@ struct Settings {
   uint8_t ring;     // the outer ring: 0 is 1.2 g, 1 is 0.6 g
   int8_t side;      // Meter::set_side
   uint8_t cluster;  // Look: what the instrument cluster or head-up display shows
-  Settings() : accent(0), metric(0), ring(0), side(0), cluster(0) {}
+  uint8_t labels;   // words around the circle
+  Settings() : accent(0), metric(0), ring(0), side(0), cluster(0), labels(0) {}
 };
 
 /* A session that is over, or the present one so far. */

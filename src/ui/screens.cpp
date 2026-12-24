@@ -13,7 +13,16 @@ const char* const kAccentNames[kAccents] = {"BMW Orange",  "Electric Blue", "Neo
 const char* const kLookNames[kLooks] = {"Off",       "Grip outline", "Ring",
                                         "Crosshair", "Pointer",      "Number"};
 const uint64_t kSureMs = 10000;  // for the second press of what asks once more
-enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kClusterRow, kCheckRow, kBackRow };
+enum SettingRow {
+  kAccentRow,
+  kUnitRow,
+  kRingRow,
+  kLabelRow,
+  kSideRow,
+  kClusterRow,
+  kCheckRow,
+  kBackRow
+};
 enum LiveButton { kBestButton, kHistoryButton, kResetButton, kSettingsButton };
 
 template <size_t N>
@@ -382,6 +391,9 @@ void Screens::press() {
       case kRingRow:
         s.ring = !s.ring;
         break;
+      case kLabelRow:
+        s.labels = !s.labels;
+        break;
       case kSideRow:
         s.side = static_cast<int8_t>(s.side == 0 ? 1 : s.side == 1 ? -1 : 0);
         meter_.set_side(s.side, now_);
@@ -470,6 +482,7 @@ void Screens::fill_live(View* v) const {
   v->button_count = 4;
 
   ViewLive& l = v->live;
+  l.labels = kept_.settings.labels;
   const double ring = ring_g();
   Moment m;
   const bool current = force(&m);
@@ -728,14 +741,15 @@ void Screens::fill_check(View* v) const {
 
 void Screens::fill_settings(View* v) const {
   static const char* const kLabels[kSettingRows] = {
-      "Accent color",    "Speed",        "Outer ring", "Left and right",
-      "Cluster and HUD", "Sensor check", "Back"};
+      "Accent color",   "Speed",           "Outer ring",   "Circle labels",
+      "Left and right", "Cluster and HUD", "Sensor check", "Back"};
   // One line each in the source: the head unit's compiler takes a split one for a lost comma.
   // clang-format off
   static const char* const kNotes[kSettingRows] = {
       "The color of titles and highlights.",
       "How speeds are shown.",
       "0.6 g fills the circle in everyday driving. 1.2 g is for the track.",
+      "Words around the circle: braking at the top, gas at the bottom, and the turns at the sides. The dot goes the way you are pushed.",
       "Automatic uses the GPS. If a right turn is called a left turn, choose Swapped. A change starts a new session.",
       "Shows the forces in the instrument cluster or head-up display too, in one of five looks. First choose your car in NBT Manager: Settings, Display, HUD / KOMBI.",
       "Compares the car's g-forces with its speed and the GPS, so that you can trust the numbers.",
@@ -750,6 +764,7 @@ void Screens::fill_settings(View* v) const {
   v->lines[kAccentRow].tone = kAccent;
   say(v->lines[kUnitRow].value, s.metric ? "km/h" : "mph");
   say(v->lines[kRingRow].value, s.ring ? "0.6 g" : "1.2 g");
+  say(v->lines[kLabelRow].value, s.labels ? "On" : "Off");
   say(v->lines[kSideRow].value, s.side == 0 ? "Automatic" : s.side == 1 ? "Normal" : "Swapped");
   say(v->lines[kClusterRow].value, kLookNames[s.cluster]);
   if (s.cluster && !cluster_) v->lines[kClusterRow].tone = kWarn;
