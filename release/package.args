@@ -27,13 +27,12 @@ Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 --text
 A live g-force circle with your best corner, hardest braking and best launch.
 --text
+Also a grip outline, a history of your sessions and a page on your phone.
+--text
 It checks the car's readings against the speed and the GPS before a best counts for all time.
 --text=
 --text
 For closed courses.
---text=
---text
-A first test version: not yet run in a car.
 --text=
 --text
 Source, licences and problems: https://github.com/anonpug/GripMap

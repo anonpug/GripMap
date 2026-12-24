@@ -180,7 +180,7 @@ struct Feed {
   bool heard, has_side, has_forward;
   double side, forward;      // as sent
   uint32_t updates;          // since the start
-  uint32_t per_ten_seconds;  // new values in the last ten seconds
+  uint32_t per_ten_seconds;  // new values in the last ten whole seconds
   uint32_t longest_gap_ms;   // between two values while driving
   bool has_heading;
   double heading;
@@ -236,7 +236,8 @@ class Meter {
   bool has_speed_, rough_;
   double kmh_, rough_forward_, rough_from_;
   uint64_t rough_at_;
-  uint32_t buckets_[10];
+  static const unsigned kBuckets = 11;  // the last ten seconds and the present one
+  uint32_t buckets_[kBuckets];
   uint64_t bucket_;
 };
 

@@ -11,7 +11,8 @@ namespace {
 const char* const kAccentNames[kAccents] = {"BMW Orange",  "Electric Blue", "Neon Green",
                                             "Ultraviolet", "Race Red",      "Racing Yellow"};
 const uint64_t kSureMs = 10000;  // for the second press of what asks once more
-enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kDoneRow };
+enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kCheckRow, kBackRow };
+enum LiveButton { kBestButton, kHistoryButton, kResetButton, kSettingsButton };
 
 template <size_t N>
 void say(char (&out)[N], const char* text) {
@@ -106,7 +107,8 @@ Screens::Screens(Disk& disk)
       sure_at_(0),
       save_from_(0),
       page_(kLivePage),
-      focus_(0) {
+      focus_(0),
+      live_focus_(0) {
   memset(counted_, 0, sizeof(counted_));
   memset(&view_, 0, sizeof(view_));
 }
@@ -131,10 +133,25 @@ void Screens::tick(uint64_t now, Motion motion, bool car_data, const Stamp& stam
   if (motion != kMotionUnknown) moving_ = motion == kMoving;
   car_data_ = car_data;
   meter_.tick(now);
-  if (moving_) drove_at_ = now;
+  if (motion == kMoving) drove_at_ = now;
   if (sure_ && now - sure_at_ > kSureMs) sure_ = false;  // a press much later means something else
   collect();
   record();
+  if (first_row_ >= kept_.sessions) first_row_ = 0;  // it got shorter
+}
+
+/* What the sensor check has found, all in all. */
+Verdict Screens::checked() const {
+  const Calibration& c = meter_.calibration();
+  if (c.forward == kMatches && meter_.side_known()) return kMatches;
+  return c.forward == kNoMatch || (c.side == kNoMatch && !meter_.side_known()) ? kNoMatch
+                                                                               : kUnchecked;
+}
+
+/* How long the session has been driven. */
+unsigned long Screens::minutes() const {
+  const uint64_t from = meter_.session().began();
+  return drove_at_ > from ? static_cast<unsigned long>((drove_at_ - from + 30000) / 60000) : 0;
 }
 
 /* What was taken for a left turn was a right one, in every number kept. */
@@ -169,9 +186,8 @@ void Screens::record() {
   }
   Entry& e = kept_.history[0];
   if (!e.date && stamp_.date) e.date = stamp_.date, e.time = stamp_.time, dirty_ = true;
-  const uint64_t minutes = drove_at_ > s.began() ? (drove_at_ - s.began() + 30000) / 60000 : 0;
-  if (minutes != e.minutes && minutes < 65535)
-    e.minutes = static_cast<uint16_t>(minutes), dirty_ = true;
+  if (minutes() != e.minutes && minutes() < 65535)
+    e.minutes = static_cast<uint16_t>(minutes()), dirty_ = true;
   for (unsigned i = 0; i < kBests; ++i) {
     const uint8_t bit = static_cast<uint8_t>(1 << i);
     const uint8_t trusted =
@@ -228,24 +244,40 @@ void Screens::collect() {
 }
 
 void Screens::go(PageKind page) {
+  if (page_ == kLivePage) live_focus_ = focus_;
+  const bool from_check = page_ == kCheckPage;
   page_ = page;
-  focus_ = page == kBestPage && all_time_ ? 1 : 0;
+  first_row_ = 0;
+  switch (page) {
+    case kLivePage:
+      focus_ = live_focus_;
+      break;
+    case kBestPage:
+      focus_ = all_time_ ? 1 : 0;
+      break;
+    case kCheckPage:
+      focus_ = 1;  // Back: nothing to do here but look
+      break;
+    case kSettingsPage:
+      focus_ = from_check ? kCheckRow : 0;
+      break;
+    case kHistoryPage:
+      focus_ = kept_.sessions > kHistoryRows ? 1 : 3;
+      break;
+  }
   sure_ = false;
 }
 
 unsigned Screens::slots() const {
-  return page_ == kSettingsPage ? kSettingRows
-         : page_ == kTestPage   ? 2
-         : page_ == kBestPage   ? 5
-                                : 4;
+  return page_ == kSettingsPage ? kSettingRows : page_ == kCheckPage ? 2 : 4;
 }
 
 void Screens::key(Key key) {
   if (key == kBackKey) {
     if (page_ == kLivePage)
       closing_ = true;
-    else if (page_ == kHistoryPage)
-      go(kBestPage);
+    else if (page_ == kCheckPage)
+      go(kSettingsPage);
     else
       go(kLivePage);
     return;
@@ -283,19 +315,18 @@ void Screens::press() {
   if (!sure_) sure_at_ = now_;
   Settings& s = kept_.settings;
   if (page_ == kLivePage) {
-    if (focus_ == 0 && !sure_)
+    if (focus_ != kResetButton)
+      go(focus_ == kBestButton      ? kBestPage
+         : focus_ == kHistoryButton ? kHistoryPage
+                                    : kSettingsPage);
+    else if (!sure_)
       sure_ = true;  // asks once more
-    else if (focus_ == 0)
-      sure_ = false, meter_.reset_session(now_);
     else
-      go(focus_ == 1 ? kBestPage : focus_ == 2 ? kTestPage : kSettingsPage);
+      sure_ = false, meter_.reset_session(now_);
   } else if (page_ == kBestPage) {
     if (focus_ < 2) {
       all_time_ = focus_ == 1;
-    } else if (focus_ == 2) {
-      first_row_ = 0;
-      go(kHistoryPage);
-    } else if (focus_ == 4) {
+    } else if (focus_ == 3) {
       go(kLivePage);
     } else if (!sure_) {
       sure_ = true;  // asks once more
@@ -315,7 +346,9 @@ void Screens::press() {
     } else if (focus_ == 1) {
       if (first_row_ + kHistoryRows < kept_.sessions) first_row_ += kHistoryRows;
     } else if (focus_ == 3) {
-      go(kBestPage);
+      go(kLivePage);
+    } else if (kept_.sessions <= (open_ ? 1u : 0u)) {
+      // Nothing to clear.
     } else if (!sure_) {
       sure_ = true;
     } else {
@@ -325,9 +358,9 @@ void Screens::press() {
       first_row_ = 0;
       dirty_ = true;
     }
-  } else if (page_ == kTestPage) {
+  } else if (page_ == kCheckPage) {
     if (focus_ == 1) {
-      go(kLivePage);
+      go(kSettingsPage);
     } else if (!sure_) {
       sure_ = true;
     } else {
@@ -350,6 +383,9 @@ void Screens::press() {
         s.side = static_cast<int8_t>(s.side == 0 ? 1 : s.side == 1 ? -1 : 0);
         meter_.set_side(s.side, now_);
         break;
+      case kCheckRow:
+        go(kCheckPage);
+        return;
       default:
         go(kLivePage);
         return;
@@ -377,7 +413,6 @@ void Screens::say_speed(char* out, size_t room, double kmh) const {
 
 void Screens::say_status(View* v) const {
   Moment m;
-  const Calibration& c = meter_.calibration();
   if (!car_data_) {
     say(v->status, "Car data is not allowed");
     v->status_tone = kBad;
@@ -388,14 +423,13 @@ void Screens::say_status(View* v) const {
     say(v->status, "Bests could not be saved");
     v->status_tone = kBad;
   } else if (!memory_.may_save()) {
-    say(v->status, "Bests are not kept: see the log");
+    say(v->status, "Bests cannot be saved");
     v->status_tone = kBad;
   } else if (meter_.forward_from_speed()) {
-    say(v->status, "No forward reading: rough");
+    say(v->status, "Braking and gas are estimated");
     v->status_tone = kWarn;
-  } else if (c.forward != kMatches || !meter_.side_known()) {
-    say(v->status, c.forward == kNoMatch || c.side == kNoMatch ? "Readings do not add up"
-                                                               : "Checking the readings");
+  } else if (checked() != kMatches) {
+    say(v->status, checked() == kNoMatch ? "Readings do not add up" : "Checking the readings");
     v->status_tone = kWarn;
   } else {
     say(v->status, moving_ ? "Recording" : "Ready");
@@ -404,16 +438,20 @@ void Screens::say_status(View* v) const {
 }
 
 void Screens::fill_live(View* v) const {
-  static const char* const kNames[] = {"Reset", "Best", "Test", "Settings"};
+  static const char* const kNames[] = {"Best", "History", "Reset", "Settings"};
   for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
-  if (sure_) say(v->buttons[0], "Press again");
+  if (sure_) say(v->buttons[kResetButton], "Press again");
   v->button_count = 4;
-  say(v->footer, sure_ ? "This ends the session and starts a new one." : "For closed courses.");
 
   ViewLive& l = v->live;
   const double ring = ring_g();
   Moment m;
-  if (meter_.now(now_, &m)) {
+  const bool current = car_data_ && meter_.now(now_, &m);
+  say(v->footer, sure_                               ? "This ends the session and starts a new one."
+                 : !current || checked() == kMatches ? "For closed courses."
+                 : checked() == kNoMatch             ? "See Sensor check in Settings."
+                                         : "A few stops and turns finish the sensor check.");
+  if (current) {
     double total = sqrt(m.side * m.side + m.forward * m.forward);
     // Parked, the last digit would never rest, and the screen with it.
     if (total < 0.03 && !moving_) total = m.side = m.forward = 0;
@@ -437,11 +475,11 @@ void Screens::fill_live(View* v) const {
     }
     // Half of it is missing or a guess: say so, whatever the number.
     if (!m.has_side)
-      say(l.more, "sideways is not sent");
+      say(l.more, "no sideways reading");
     else if (!m.has_forward)
-      say(l.more, "forward is not sent");
+      say(l.more, "no forward reading");
     else if (m.rough)
-      say(l.more, "forward is a guess");
+      say(l.more, "forward estimated");
   } else {
     say(l.total, "-");
     say(l.word, "No reading");
@@ -468,22 +506,21 @@ void Screens::fill_live(View* v) const {
 }
 
 void Screens::fill_best(View* v) const {
-  static const char* const kNames[] = {"Session", "All time", "History", "Clear", "Back"};
-  for (unsigned i = 0; i < 5; ++i) say(v->buttons[i], kNames[i]);
-  if (sure_) say(v->buttons[3], "Press again");
-  v->button_count = 5;
+  static const char* const kNames[] = {"Session", "All time", "Clear", "Back"};
+  for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
+  if (sure_) say(v->buttons[2], "Press again");
+  v->button_count = 4;
   v->chosen = all_time_ ? 1 : 0;
 
-  const Session& s = meter_.session();
-  const uint64_t minutes = (now_ - s.began()) / 60000;
   if (sure_)
     say(v->footer, all_time_ ? "This clears the all-time bests." : "This clears the session.");
   else if (all_time_)
-    say(v->footer, meter_.calibration().forward == kMatches && meter_.side_known()
-                       ? "Counts only readings that passed the checks."
-                       : "Counts once the checks in Test have passed.");
+    say(v->footer, checked() == kMatches ? "Your strongest ever."
+                                         : "Counts once the sensor check has passed.");
+  else if (minutes())
+    snprintf(v->footer, sizeof(v->footer), "%lu min driven", minutes());
   else
-    snprintf(v->footer, sizeof(v->footer), "Session %lu min", static_cast<unsigned long>(minutes));
+    say(v->footer, "Under 1 min driven");
   say(v->status, all_time_ ? "Best of all time" : "Best of this session");
   v->status_tone = kMuted;
 
@@ -550,7 +587,10 @@ void Screens::fill_session(ViewSession* row, unsigned index) const {
                                   : " L");
   say(row->braking, g[1]);
   say(row->launch, g[2]);
-  snprintf(row->minutes, sizeof(row->minutes), "%u min", e.minutes);
+  if (e.minutes)
+    snprintf(row->minutes, sizeof(row->minutes), "%u min", e.minutes);
+  else
+    say(row->minutes, "under 1 min");
 }
 
 void Screens::fill_history(View* v) const {
@@ -558,6 +598,9 @@ void Screens::fill_history(View* v) const {
   for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
   if (sure_) say(v->buttons[2], "Press again");
   v->button_count = 4;
+  v->idle[0] = first_row_ == 0;
+  v->idle[1] = first_row_ + kHistoryRows >= kept_.sessions;
+  v->idle[2] = kept_.sessions <= (open_ ? 1u : 0u);
   bool all = true;
   for (unsigned i = first_row_; i < kept_.sessions && v->row_count < kHistoryRows; ++i) {
     ViewSession& row = v->rows[v->row_count++];
@@ -567,7 +610,7 @@ void Screens::fill_history(View* v) const {
   if (sure_)
     say(v->footer, "This clears all sessions but the present one.");
   else if (!all)
-    say(v->footer, "Yellow: the readings had not passed the checks.");
+    say(v->footer, "Yellow: before the sensor check had passed.");
   else
     say(v->footer, "Strongest forces of each session, in g.");
   if (kept_.sessions)
@@ -578,17 +621,17 @@ void Screens::fill_history(View* v) const {
   v->status_tone = kMuted;
 }
 
-void Screens::fill_test(View* v) const {
+void Screens::fill_check(View* v) const {
   say(v->buttons[0], sure_ ? "Press again" : "Check again");
   say(v->buttons[1], "Back");
   v->button_count = 2;
-  say(v->footer,
-      sure_ ? "This starts the checks from zero." : "A photo of this page tells what works.");
+  say(v->footer, sure_ ? "This starts the check from zero."
+                       : "The numbers on the left come straight from the car.");
 
   const Feed& f = meter_.feed();
-  static const char* const kLabels[kTestRows] = {"Sideways",    "Forward",      "Speed",
-                                                 "GPS heading", "New readings", "Longest gap"};
-  for (unsigned i = 0; i < kTestRows; ++i) {
+  static const char* const kLabels[kCheckRows] = {"Sideways",    "Forward",      "Speed",
+                                                  "GPS heading", "New readings", "Longest gap"};
+  for (unsigned i = 0; i < kCheckRows; ++i) {
     say(v->lines[i].label, kLabels[i]);
     say(v->lines[i].value, "none");
     v->lines[i].tone = kWarn;
@@ -609,7 +652,7 @@ void Screens::fill_test(View* v) const {
     say_tenths(v->lines[4].value, sizeof(v->lines[4].value), f.per_ten_seconds, " a second");
   if (f.longest_gap_ms)
     say_tenths(v->lines[5].value, sizeof(v->lines[5].value), (f.longest_gap_ms + 50) / 100, " s");
-  for (unsigned i = 0; i < kTestRows; ++i)
+  for (unsigned i = 0; i < kCheckRows; ++i)
     if (strncmp(v->lines[i].value, "none", 4)) v->lines[i].tone = kPlain;
   if (!f.longest_gap_ms) {
     say(v->lines[5].value, "after a drive");
@@ -648,25 +691,28 @@ void Screens::fill_test(View* v) const {
   say(v->checks[2].value, !unit ? "not known yet" : c.in_g ? "g" : "m/s2");
   v->checks[2].tone = unit ? kGood : kWarn;
   const bool all = c.forward == kMatches && meter_.side_known();
-  say(v->note,
-      all && c.side == kMatches
-          ? "The readings agree with the speed and the GPS. Bests now count for all time."
-      : all ? "Gas and brake agree with the speed. Left and right are as you set them. Bests now "
-              "count for all time."
-            : "Drive a normal trip with Grip Map open: a few stops and a few turns. Then park and "
-              "look here again.");
+  say(v->note, all && c.side == kMatches
+                   ? "The readings agree with the speed and the GPS. Bests count for all time."
+               : all ? "Gas and brake agree with the speed. Left and right are as you set "
+                       "them. Bests count for all time."
+               : checked() == kNoMatch
+                   ? "The readings do not fit the way the car moves, so bests do not "
+                     "count for all time. Check again starts over."
+                   : "Drive normally with Grip Map on the screen. A few stops and "
+                     "turns finish the check. Bests then count for all time.");
 }
 
 void Screens::fill_settings(View* v) const {
-  static const char* const kLabels[kSettingRows] = {"Accent color", "Speed", "Outer ring",
-                                                    "Left and right", "Done"};
+  static const char* const kLabels[kSettingRows] = {"Accent color",   "Speed",        "Outer ring",
+                                                    "Left and right", "Sensor check", "Back"};
   // One line each in the source: the head unit's compiler takes a split one for a lost comma.
   // clang-format off
   static const char* const kNotes[kSettingRows] = {
       "The color of titles and highlights.",
       "How speeds are shown.",
       "0.6 g fills the circle in everyday driving. 1.2 g is for the track.",
-      "Automatic finds out with the GPS. If the dot goes left in a right turn, choose Swapped. Changing it starts a new session.",
+      "Automatic uses the GPS. If the dot goes left in a right turn, choose Swapped. A change starts a new session.",
+      "Compares the car's g-forces with its speed and the GPS, so that you can trust the numbers.",
       "Back to the live circle."};
   // clang-format on
   const Settings& s = kept_.settings;
@@ -679,11 +725,18 @@ void Screens::fill_settings(View* v) const {
   say(v->lines[kUnitRow].value, s.metric ? "km/h" : "mph");
   say(v->lines[kRingRow].value, s.ring ? "0.6 g" : "1.2 g");
   say(v->lines[kSideRow].value, s.side == 0 ? "Automatic" : s.side == 1 ? "Normal" : "Swapped");
+  const Verdict found = checked();
+  say(v->lines[kCheckRow].value, found == kMatches   ? "Passed"
+                                 : found == kNoMatch ? "Does not match"
+                                                     : "Not finished");
+  v->lines[kCheckRow].tone = found == kMatches ? kGood : found == kNoMatch ? kBad : kWarn;
   say(v->note_title, kLabels[focus_]);
   say(v->note, kNotes[focus_]);
   say(v->status, "Settings");
   v->status_tone = kMuted;
-  say(v->footer, memory_.may_save() ? "Press to change" : "Settings are not kept: see the log");
+  say(v->footer, !memory_.may_save()  ? "Settings cannot be saved."
+                 : focus_ < kCheckRow ? "Press to change"
+                                      : "Press to open");
 }
 
 bool Screens::refresh() {
@@ -702,8 +755,8 @@ bool Screens::refresh() {
     case kBestPage:
       fill_best(&v);
       break;
-    case kTestPage:
-      fill_test(&v);
+    case kCheckPage:
+      fill_check(&v);
       break;
     case kSettingsPage:
       fill_settings(&v);

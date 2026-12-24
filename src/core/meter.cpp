@@ -396,7 +396,7 @@ void Meter::accel(const char* text, uint64_t sequence, uint64_t now) {
     feed_.longest_gap_ms = static_cast<uint32_t>(now - accel_at_);
   tick(now);
   ++feed_.updates;
-  ++buckets_[now / 1000 % 10];
+  ++buckets_[now / 1000 % kBuckets];
   accel_at_ = now;
   if (has_forward) {
     forward_at_ = now;
@@ -482,12 +482,13 @@ void Meter::tick(uint64_t now) {
   const uint64_t second = now / 1000;
   if (second != bucket_) {
     const uint64_t passed = second - bucket_;
-    for (uint64_t i = 1; i <= passed && i <= 10; ++i) buckets_[(bucket_ + i) % 10] = 0;
-    if (passed > 10) memset(buckets_, 0, sizeof(buckets_));
+    for (uint64_t i = 1; i <= passed && i <= kBuckets; ++i) buckets_[(bucket_ + i) % kBuckets] = 0;
     bucket_ = second;
   }
+  // The present second is not over: it would count as a slow one.
   feed_.per_ten_seconds = 0;
-  for (unsigned i = 0; i < 10; ++i) feed_.per_ten_seconds += buckets_[i];
+  for (unsigned i = 1; i < kBuckets; ++i)
+    feed_.per_ten_seconds += buckets_[(bucket_ + i) % kBuckets];
 }
 
 bool Meter::speed_now(uint64_t now, double* kmh) const {

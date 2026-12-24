@@ -11,12 +11,12 @@
 
 namespace grip {
 
-enum PageKind { kLivePage, kBestPage, kTestPage, kSettingsPage, kHistoryPage };
+enum PageKind { kLivePage, kBestPage, kCheckPage, kSettingsPage, kHistoryPage };
 enum Tone { kPlain, kMuted, kAccent, kGood, kWarn, kBad };
 
-static const unsigned kButtons = 5;
-static const unsigned kSettingRows = 5;
-static const unsigned kTestRows = 6;
+static const unsigned kButtons = 4;
+static const unsigned kSettingRows = 6;
+static const unsigned kCheckRows = 6;
 static const unsigned kHistoryRows = 5;
 
 struct ViewLine {
@@ -63,12 +63,13 @@ struct View {
   char footer[64], keys[24];
   uint8_t button_count;
   char buttons[kButtons][20];
-  int8_t chosen;  // a button that is switched on; -1 none
-  int8_t focus;   // among the buttons or, in Settings, the rows
+  uint8_t idle[kButtons];  // 1: a press does nothing just now
+  int8_t chosen;           // a button that is switched on; -1 none
+  int8_t focus;            // among the buttons or, in Settings, the rows
   ViewLive live;
   ViewGauge gauges[3];
-  ViewLine lines[kTestRows];  // Test: what the car sends. Settings: the rows
-  ViewLine checks[3];         // Test
+  ViewLine lines[kCheckRows];  // Sensor check: what the car sends. Settings: the rows
+  ViewLine checks[3];          // Sensor check
   uint8_t row_count;
   ViewSession rows[kHistoryRows];
   char note_title[32], note[220];

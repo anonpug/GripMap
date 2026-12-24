@@ -177,7 +177,7 @@ static void freshness() {
   Drive d;
   d.every = 100;
   d.go(r, 0, 0, 20);
-  CHECK(r.feed().per_ten_seconds >= 90 && r.feed().per_ten_seconds <= 100);
+  CHECK(r.feed().per_ten_seconds >= 99 && r.feed().per_ten_seconds <= 101);
   r.tick(d.now + 60000);
   CHECK(r.feed().per_ten_seconds == 0);
 }
@@ -365,7 +365,24 @@ static void second_thoughts() {
   CHECK(m.calibration().side == kUnchecked && m.calibration().side_sign == -1);
 }
 
+/* Ten readings a second are ten, whenever in a second one looks. */
+static void rate() {
+  Meter m;
+  uint64_t now = 5000, sequence = 0;
+  char text[80];
+  for (int i = 0; i < 2000; ++i, now += 10) {
+    if (i % 10 == 0) {
+      snprintf(text, sizeof(text), "{\"acceleration\":{\"lateral\":%d.00,\"longitudinal\":0.00}}",
+               i / 10 % 3);
+      m.accel(text, ++sequence, now);
+    }
+    m.tick(now);
+    if (i >= 1100) CHECK(m.feed().per_ten_seconds == 100);
+  }
+}
+
 int main() {
+  rate();
   numbers();
   conventions();
   nonsense();
