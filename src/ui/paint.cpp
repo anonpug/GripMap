@@ -381,10 +381,6 @@ void draw_live(Canvas& c, const View& v, uint32_t accent, Dial* dial) {
   // What the driver does to send the dot there.
   c.text(568, 83, 120, kSpeedingUpGoes > 0 ? "BRAKE" : "GAS", kGrey, f.line, kCenter);
   c.text(568, 339, 120, kSpeedingUpGoes > 0 ? "GAS" : "BRAKE", kGrey, f.line, kCenter);
-  c.text(394, 195, 100, kRightTurnGoes < 0 ? "RIGHT" : "LEFT", kGrey, f.line, kLeft);
-  c.text(764, 195, 100, kRightTurnGoes < 0 ? "LEFT" : "RIGHT", kGrey, f.line, kRight);
-  c.text(394, 225, 100, "TURN", kGrey, f.line, kLeft);
-  c.text(764, 225, 100, "TURN", kGrey, f.line, kRight);
   c.text(764, 335, 100, l.ring, kGrey, f.line, kRight);
 
   c.outlined(best, kPanel, kStroke, 2);
