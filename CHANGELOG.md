@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-- **The circle in the instrument cluster or head-up display**, off by default: **Settings → Cluster and HUD**. Experimental, and not tried in a car yet. It needs NBT Manager 0.54.0 and its new permission to send car commands, which Grip Map uses only for this drawing.
+- **G-forces in the instrument cluster or head-up display**, off by default: **Settings → Cluster and HUD**, with five looks: Grip outline, Ring, Crosshair, Pointer and Number. Experimental, and not tried in a car yet. It needs NBT Manager 0.54.0 and its new permission to send car commands, which Grip Map uses only for this drawing.
 - Built with version 0.26.0 of the SDK.
 
 ## 1.0.0

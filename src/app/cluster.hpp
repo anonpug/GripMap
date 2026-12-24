@@ -16,15 +16,16 @@ class Cluster {
  public:
   Cluster() : granted_(false), sent_(false), at_(0) {}
   bool start() { return granted_ = hud_.init(); }
-  /* Call it often: it sends four times a second, and takes the drawing back as
-   * soon as there is nothing current to show. */
+  /* Call it often: it sends ten times a second. NBT Manager takes the newest at
+   * most five times a second, whenever it is ready, so that one is fresh. The
+   * drawing is taken back as soon as there is nothing current to show. */
   void update(Screens& screens, uint64_t now);
   void stop();
 
  private:
-  static const uint64_t kEveryMs = 250;  // NBT Manager forgets a drawing after 1.2 s
+  static const uint64_t kEveryMs = 100;  // NBT Manager forgets a drawing after 1.2 s
   nbt::app::Hud hud_;
-  ClusterCircle circle_;
+  ClusterDrawing drawing_;
   bool granted_, sent_;
   uint64_t at_;
 };

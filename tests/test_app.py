@@ -305,8 +305,29 @@ class UserLaunchTest(unittest.TestCase):
         self.turn(4)
         self.tap(PRESS)
         self.offer(31)
-        kind, shapes = self.frame()
-        self.assertEqual((kind, len(shapes)), (7, 11))
+        def newest():  # past what was sent before the last press
+            time.sleep(0.4)
+            self.hud.settimeout(0)
+            while True:
+                try:
+                    self.frame()
+                except BlockingIOError:
+                    break
+            self.hud.settimeout(3)
+            self.offer(31)
+            return self.frame()
+
+        # Grip outline, Ring, Crosshair, Pointer, Number, each a press away.
+        for lines, boxes in ((3, 1), (10, 1), (2, 1), (3, 1), (0, 9)):
+            kind, shapes = newest()
+            self.assertEqual((kind, sum(not s[5] for s in shapes), sum(s[5] for s in shapes)), (7, lines, boxes))
+            self.offer(31)
+            self.tap(PRESS)
+        self.offer(31)
+        while self.frame()[0] != 0:  # Off again
+            pass
+        self.tap(PRESS)
+        kind, shapes = newest()
         boxes = [s for s in shapes if s[5]]
         self.assertEqual([(s[4], s[1] + s[3]) for s in boxes], [(3, 94)])  # amber, level
         self.assertEqual(abs((boxes[0][0] + boxes[0][2]) // 2 - 80), 10)  # 0.31 of 1.2 g
@@ -315,7 +336,7 @@ class UserLaunchTest(unittest.TestCase):
             self.offer(31)
             self.assertEqual(self.frame()[0], 7)
             count += 1
-        self.assertIn(count, range(5, 11))
+        self.assertIn(count, range(12, 24))
         self.feeding.clear()  # nothing current any more: taken back at once, and once
         deadline = time.monotonic() + 6
         while self.frame()[0] != 0:

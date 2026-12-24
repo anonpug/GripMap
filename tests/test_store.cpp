@@ -20,7 +20,7 @@ static Kept some(int n) {
   k.settings.accent = static_cast<uint8_t>(n % 6);
   k.settings.metric = 1;
   k.settings.side = -1;
-  k.settings.cluster = 1;
+  k.settings.cluster = static_cast<uint8_t>(n % kLooks);
   k.calibration.forward = kMatches;
   k.calibration.side = kNoMatch;
   k.calibration.in_g = true;

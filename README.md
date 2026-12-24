@@ -56,12 +56,20 @@ Every button works at any time, also while the car moves. Leave them to a passen
 
 ## In the cluster or head-up display
 
-Experimental, and not tried in a car yet. The circle, a cross and the dot, without numbers. It needs NBT Manager 0.54.0 or later and a car that NBT Manager can draw in.
+Experimental, and not tried in a car yet. It needs NBT Manager 0.54.0 or later and a car that NBT Manager can draw in.
 
 1. While parked, choose your car in NBT Manager under **Settings → Display → HUD / KOMBI**.
-2. In Grip Map, switch on **Settings → Cluster and HUD**. "Not offered" means that the car's display takes no drawings just now.
+2. In Grip Map, press **Settings → Cluster and HUD** until it says the look you want. Yellow means that the car's display takes no drawings just now.
 
-It shows only while Grip Map is on the car's screen, and turn directions come first. On an F30 expect about two updates a second, an estimate from NBT Manager's code.
+| Look | What it shows | Updates a second |
+| --- | --- | --- |
+| Grip outline | The dot, and lines between this session's best left, launch, right and braking | about 3 |
+| Ring | The dot in the outer ring | about 2 |
+| Crosshair | The dot on a cross | about 5 |
+| Pointer | A line from the middle to the dot | about 4 |
+| Number | The total force in g | 2 to 3 |
+
+The rates are estimates for an F30, from NBT Manager's code: it sends such a display one command at a time, and every line costs three. It shows only while Grip Map is on the car's screen, and turn directions come first.
 
 ## On your phone
 

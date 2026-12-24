@@ -69,7 +69,7 @@ struct View {
   ViewLive live;
   ViewGauge gauges[3];
   ViewLine lines[kSettingRows];  // Sensor check: what the car sends. Settings: the rows
-  ViewLine checks[3];          // Sensor check
+  ViewLine checks[3];            // Sensor check
   uint8_t row_count;
   ViewSession rows[kHistoryRows];
   char note_title[32], note[220];

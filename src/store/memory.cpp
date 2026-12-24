@@ -79,7 +79,7 @@ Loaded read_memory(const char* text, size_t size, Kept* kept) {
   long v[8];
   v[4] = 0;  // not in versions 1 and 2
   if (!numbers(&at, "settings", v, version < 3 ? 4 : 5, -1, kAccents - 1) || v[0] < 0 || v[1] < 0 ||
-      v[1] > 1 || v[2] < 0 || v[2] > 1 || v[3] > 1 || v[4] < 0 || v[4] > 1)
+      v[1] > 1 || v[2] < 0 || v[2] > 1 || v[3] > 1 || v[4] < 0 || v[4] >= static_cast<long>(kLooks))
     return kDamaged;
   k.settings.accent = static_cast<uint8_t>(v[0]);
   k.settings.metric = static_cast<uint8_t>(v[1]);

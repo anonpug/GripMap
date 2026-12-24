@@ -4,6 +4,7 @@
 #ifndef GRIP_STORE_MEMORY_HPP
 #define GRIP_STORE_MEMORY_HPP
 
+#include "core/cluster.hpp"
 #include "core/meter.hpp"
 #include "store/disk.hpp"
 
@@ -16,7 +17,7 @@ struct Settings {
   uint8_t metric;   // km/h instead of mph
   uint8_t ring;     // the outer ring: 0 is 1.2 g, 1 is 0.6 g
   int8_t side;      // Meter::set_side
-  uint8_t cluster;  // the circle in the instrument cluster or head-up display too
+  uint8_t cluster;  // Look: what the instrument cluster or head-up display shows
   Settings() : accent(0), metric(0), ring(0), side(0), cluster(0) {}
 };
 

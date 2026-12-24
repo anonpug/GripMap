@@ -251,29 +251,40 @@ int main() {
   // The dot for the cluster, on any page and only from a whole, current reading.
   {
     Bench h;
-    ViewDot dot;
-    CHECK(!h.s.dot(&dot));
+    ClusterForces now;
+    CHECK(!h.s.forces(&now));
     h.d.noise = 0;
     h.motion = kMoving;
     h.d.go(h.s.meter(), 0.3, 0, 5);
     h.d.go(h.s.meter(), -0.1, 0.35, 1);
     const View& shown = h.pass();
-    CHECK(h.s.dot(&dot) && dot.x == shown.live.dot.x && dot.y == shown.live.dot.y && dot.x > 250);
+    CHECK(h.s.forces(&now) && now.x == shown.live.dot.x && now.y == shown.live.dot.y &&
+          now.x > 250);
+    CHECK(now.total > 0.35 && now.total < 0.38);
+    for (unsigned i = 0; i < kBests; ++i) CHECK(now.best[i] == shown.live.mark[i]);
+    CHECK(now.best[kRightTurn] > 250 && !now.best[kLeftTurn]);
     h.key(kOptionKey);
     h.key(kTurnRight, 4);
     CHECK(is(shown.lines[4].label, "Cluster and HUD") && is(shown.lines[4].value, "Off"));
-    h.key(kPress);
-    CHECK(h.s.settings().cluster && is(shown.lines[4].value, "On, not offered"));
+    static const char* const kNames[] = {"Grip outline", "Ring", "Crosshair",   "Pointer",
+                                         "Number",       "Off",  "Grip outline"};
+    for (unsigned i = 0; i < 7; ++i) {
+      h.key(kPress);
+      CHECK(h.s.settings().cluster == (i + 1) % kLooks && is(shown.lines[4].value, kNames[i]));
+      CHECK(shown.lines[4].tone == (h.s.settings().cluster ? kWarn : kMuted));
+      CHECK(!strncmp(shown.note, h.s.settings().cluster ? "The car's display" : "Shows the", 9));
+    }
     h.s.set_cluster(true);
     h.pass();
-    CHECK(is(shown.lines[4].value, "On") && h.s.dot(&dot));
+    CHECK(shown.lines[4].tone == kMuted && !strncmp(shown.note, "Shows the", 9));
+    CHECK(h.s.forces(&now));
     h.d.now += 10000;
     h.pass();
-    CHECK(!h.s.dot(&dot));
+    CHECK(!h.s.forces(&now));
     h.s.meter().accel("{\"acceleration\":{\"lateral\":-3.00,\"longitudinal\":65535.00}}", 99999,
                       h.d.now);
     h.pass();
-    CHECK(!h.s.dot(&dot));
+    CHECK(!h.s.forces(&now));
   }
 
   // Half a reading is called that.

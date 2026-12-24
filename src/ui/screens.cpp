@@ -10,6 +10,8 @@ namespace {
 
 const char* const kAccentNames[kAccents] = {"BMW Orange",  "Electric Blue", "Neon Green",
                                             "Ultraviolet", "Race Red",      "Racing Yellow"};
+const char* const kLookNames[kLooks] = {"Off",       "Grip outline", "Ring",
+                                        "Crosshair", "Pointer",      "Number"};
 const uint64_t kSureMs = 10000;  // for the second press of what asks once more
 enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kClusterRow, kCheckRow, kBackRow };
 enum LiveButton { kBestButton, kHistoryButton, kResetButton, kSettingsButton };
@@ -385,7 +387,7 @@ void Screens::press() {
         meter_.set_side(s.side, now_);
         break;
       case kClusterRow:
-        s.cluster = !s.cluster;
+        s.cluster = static_cast<uint8_t>((s.cluster + 1) % kLooks);
         break;
       case kCheckRow:
         go(kCheckPage);
@@ -450,10 +452,14 @@ bool Screens::force(Moment* m) const {
   return true;
 }
 
-bool Screens::dot(ViewDot* out) const {
+bool Screens::forces(ClusterForces* out) const {
   Moment m;
   if (!force(&m) || !m.has_side || !m.has_forward) return false;
-  *out = place(m.side, m.forward, ring_g());
+  const ViewDot dot = place(m.side, m.forward, ring_g());
+  out->x = dot.x, out->y = dot.y;
+  for (unsigned i = 0; i < kBests; ++i)
+    out->best[i] = thousandths(meter_.session().best(i).g / ring_g());
+  out->total = sqrt(m.side * m.side + m.forward * m.forward);
   return true;
 }
 
@@ -731,7 +737,7 @@ void Screens::fill_settings(View* v) const {
       "How speeds are shown.",
       "0.6 g fills the circle in everyday driving. 1.2 g is for the track.",
       "Automatic uses the GPS. If the dot goes left in a right turn, choose Swapped. A change starts a new session.",
-      "Shows the circle in the instrument cluster or head-up display too, if the car offers it. First choose your car in NBT Manager: Settings, Display, HUD / KOMBI.",
+      "Shows the forces in the instrument cluster or head-up display too, in one of five looks. First choose your car in NBT Manager: Settings, Display, HUD / KOMBI.",
       "Compares the car's g-forces with its speed and the GPS, so that you can trust the numbers.",
       "Back to the live circle."};
   // clang-format on
@@ -745,7 +751,7 @@ void Screens::fill_settings(View* v) const {
   say(v->lines[kUnitRow].value, s.metric ? "km/h" : "mph");
   say(v->lines[kRingRow].value, s.ring ? "0.6 g" : "1.2 g");
   say(v->lines[kSideRow].value, s.side == 0 ? "Automatic" : s.side == 1 ? "Normal" : "Swapped");
-  say(v->lines[kClusterRow].value, !s.cluster ? "Off" : cluster_ ? "On" : "On, not offered");
+  say(v->lines[kClusterRow].value, kLookNames[s.cluster]);
   if (s.cluster && !cluster_) v->lines[kClusterRow].tone = kWarn;
   const Verdict found = checked();
   say(v->lines[kCheckRow].value, found == kMatches   ? "Passed"
@@ -754,6 +760,10 @@ void Screens::fill_settings(View* v) const {
   v->lines[kCheckRow].tone = found == kMatches ? kGood : found == kNoMatch ? kBad : kWarn;
   say(v->note_title, kLabels[focus_]);
   say(v->note, kNotes[focus_]);
+  if (focus_ == kClusterRow && s.cluster && !cluster_)
+    say(v->note,
+        "The car's display takes no drawings just now. While parked, choose your car in NBT "
+        "Manager: Settings, Display, HUD / KOMBI.");
   say(v->status, "Settings");
   v->status_tone = kMuted;
   say(v->footer, !memory_.may_save()  ? "Settings cannot be saved."

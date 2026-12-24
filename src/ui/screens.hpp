@@ -35,8 +35,8 @@ class Screens {
   void save();
   const Best& all_time(unsigned kind) const { return kept_.best[kind]; }
   const Settings& settings() const { return kept_.settings; }
-  /* Where the dot is now, on any page; false without a whole, current reading. */
-  bool dot(ViewDot* out) const;
+  /* For the cluster, on any page; false without a whole, current reading. */
+  bool forces(ClusterForces* out) const;
   /* Whether the car offers a place for the circle outside of iDrive's screen. */
   void set_cluster(bool offered) { cluster_ = offered; }
   unsigned sessions() const { return kept_.sessions; }
