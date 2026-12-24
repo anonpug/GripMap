@@ -62,7 +62,7 @@ int main() {
   const View& v = b.pass();
   CHECK(v.focus == 0 && is(v.status, "Checking the readings"));
   CHECK(is(v.live.word, "Right turn") && is(v.live.more, "and light braking"));
-  CHECK(v.live.dot.x > 250 && v.live.dot.y > 50);  // right and down
+  CHECK(v.live.dot.x < -250 && v.live.dot.y < -50);  // pushed to the left and to the front
   static const PageKind kPages[] = {kBestPage, kHistoryPage, kSettingsPage};
   for (unsigned i = 0; i < 3; ++i) {
     if (i) b.key(kTurnRight, static_cast<int>(i));  // the knob is where it was
@@ -259,7 +259,7 @@ int main() {
     h.d.go(h.s.meter(), -0.1, 0.35, 1);
     const View& shown = h.pass();
     CHECK(h.s.forces(&now) && now.x == shown.live.dot.x && now.y == shown.live.dot.y &&
-          now.x > 250);
+          now.x < -250);
     CHECK(now.total > 0.35 && now.total < 0.38);
     for (unsigned i = 0; i < kBests; ++i) CHECK(now.best[i] == shown.live.mark[i]);
     CHECK(now.best[kRightTurn] > 250 && !now.best[kLeftTurn]);

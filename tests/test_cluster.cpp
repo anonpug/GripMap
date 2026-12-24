@@ -12,8 +12,8 @@ using namespace grip;
 static ClusterForces at(double side, double forward) {
   ClusterForces f;
   memset(&f, 0, sizeof(f));
-  f.x = static_cast<int>(side / 1.2 * 1000);
-  f.y = static_cast<int>(-forward / 1.2 * 1000);
+  f.x = static_cast<int>(-side / 1.2 * 1000);  // a right turn pushes to the left
+  f.y = static_cast<int>(forward / 1.2 * 1000);
   f.total = sqrt(side * side + forward * forward);
   return f;
 }
@@ -74,8 +74,8 @@ int main() {
         }
         if (look == kNoLook || look == kNumberLook) continue;
         const Stroke& dot = c.stroke(2);
-        CHECK(fabs((dot.x + dot.end_x) / 2 - 80 - 40 * g / 1.2 * cos(a)) <= 2);
-        CHECK(fabs((dot.y + dot.end_y) / 2 - 47 + 40 * g / 1.2 * sin(a)) <= 2);
+        CHECK(fabs((dot.x + dot.end_x) / 2 - 80 + 40 * g / 1.2 * cos(a)) <= 2);
+        CHECK(fabs((dot.y + dot.end_y) / 2 - 47 - 40 * g / 1.2 * sin(a)) <= 2);
       }
   }
 
@@ -86,20 +86,20 @@ int main() {
     const Stroke &s = c.stroke(3 + i), &next = c.stroke(3 + (i + 1) % 8);
     CHECK(!s.filled && s.end_x == next.x && s.end_y == next.y);
   }
-  // Right is right, and down is braking.
+  // A right turn pushes to the left, and braking to the front, which is up.
   c.draw(kCrosshairLook, at(0.6, 0));
-  CHECK(c.count() == 3 && dot_at(c, 100, 47));
+  CHECK(c.count() == 3 && dot_at(c, 60, 47));
   c.draw(kCrosshairLook, at(0, -1.2));
-  CHECK(dot_at(c, 80, 87));
+  CHECK(dot_at(c, 80, 7));
   // A pixel of noise does not redraw it, two do, and it always finds the middle.
   c.draw(kCrosshairLook, at(0.6, -0.6));
-  CHECK(dot_at(c, 100, 67));
+  CHECK(dot_at(c, 60, 27));
   c.draw(kCrosshairLook, at(0.62, -0.58));
-  CHECK(dot_at(c, 100, 67));
+  CHECK(dot_at(c, 60, 27));
   c.draw(kCrosshairLook, at(0.66, -0.6));
-  CHECK(dot_at(c, 102, 67));
+  CHECK(dot_at(c, 58, 27));
   c.draw(kPointerLook, at(0.6, 0.3));
-  CHECK(c.count() == 4 && dot_at(c, 100, 37) && joins(c.stroke(3), 80, 47, 100, 37));
+  CHECK(c.count() == 4 && dot_at(c, 60, 57) && joins(c.stroke(3), 80, 47, 60, 57));
   c.draw(kPointerLook, at(0, 0));
   CHECK(c.count() == 3 && dot_at(c, 80, 47));
 
@@ -109,19 +109,20 @@ int main() {
   CHECK(c.count() == 3);
   f.best[kLaunch] = 250;
   c.draw(kOutlineLook, f);
-  CHECK(c.count() == 4 && joins(c.stroke(3), 80, 47, 80, 37));  // once, not there and back
+  CHECK(c.count() == 4 && joins(c.stroke(3), 80, 47, 80, 57));  // once, not there and back
   f.best[kLaunch] = 0, f.best[kLeftTurn] = 500;
   c.draw(kOutlineLook, f);
-  CHECK(c.count() == 4 && joins(c.stroke(3), 80, 47, 60, 47));
+  CHECK(c.count() == 4 && joins(c.stroke(3), 80, 47, 100, 47));
   f.best[kRightTurn] = 750;  // from left to right by way of the middle
   c.draw(kOutlineLook, f);
   CHECK(c.count() == 5);
   f.best[kLaunch] = 250;
   f.best[kLeftTurn] = 500, f.best[kRightTurn] = 750, f.best[kBraking] = 1000;
   c.draw(kOutlineLook, f);
-  CHECK(c.count() == 7 && joins(c.stroke(3), 60, 47, 80, 37) &&
-        joins(c.stroke(4), 80, 37, 110, 47) && joins(c.stroke(5), 110, 47, 80, 87) &&
-        joins(c.stroke(6), 80, 87, 60, 47));
+  // The left turns' best is on the right, the braking on top.
+  CHECK(c.count() == 7 && joins(c.stroke(3), 100, 47, 80, 57) &&
+        joins(c.stroke(4), 80, 57, 50, 47) && joins(c.stroke(5), 50, 47, 80, 7) &&
+        joins(c.stroke(6), 80, 7, 100, 47));
 
   // Every number can be read, and it does not flicker between two of them.
   for (int tenths = 0; tenths <= 99; ++tenths) {

@@ -12,7 +12,7 @@
 
 *Previews of the iDrive screens with made-up numbers, not in-car photos.*
 
-**Live** · The dot is the force right now and the trail is where it has been. The thin line is the grip outline: it goes around the strongest forces of the session in every direction.
+**Live** · The dot goes the way you are pushed: up when braking, down on the gas, left in a right turn and right in a left turn. The trail is where it has been. The thin line is the grip outline: it goes around the strongest forces of the session in every direction.
 
 **Best moments** · Of this session, or of all time.
 
@@ -51,7 +51,7 @@ Drive a normal trip with Grip Map open, with a few stops and turns. **Settings**
 Every button works at any time, also while the car moves. Leave them to a passenger then, and keep your eyes on the road.
 
 - **Best** shows the best moments and **History** the last sessions. **Reset** ends the session and starts a new one, after a second press within ten seconds.
-- **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case the dot goes the wrong way. The **Sensor check** is there too.
+- **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving) and left and right, in case it calls a right turn a left one. The **Sensor check** is there too.
 - **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
 
 ## In the cluster or head-up display

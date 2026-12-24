@@ -10,8 +10,8 @@ For a car that Grip Map has not been tried in. Take photos only while parked, or
 | --- | --- |
 | New readings | How smooth the circle can be. It shows the last ten seconds and can fall to 0 while parked, as an unchanged reading may not be sent again |
 | Longest gap | Whether a short peak can be missed |
-| Gas and brake | The unit, and that the dot goes down when braking |
-| Left and right | That the dot goes right in a right turn |
+| Gas and brake | The unit, and that the dot goes up when braking |
+| Left and right | That the dot goes left in a right turn, the way you are pushed |
 
 4. **Best** has a plausible corner, braking and launch: usually 0.2 to 0.5 g in traffic.
 5. The buttons work while the car moves, too: have a passenger open **Best** and go back.

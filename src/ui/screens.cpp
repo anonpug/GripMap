@@ -40,7 +40,7 @@ int16_t thousandths(double part) {
   return static_cast<int16_t>(fmax(fmin(part, 1), -1) * 1000);
 }
 ViewDot place(double side, double forward, double ring) {
-  double x = side / ring, y = -forward / ring;
+  double x = kRightTurnGoes * side / ring, y = kSpeedingUpGoes * forward / ring;
   const double far = sqrt(x * x + y * y);
   if (far > 1) x /= far, y /= far;  // on the outer ring, where it points
   const ViewDot d = {thousandths(x), thousandths(y)};
@@ -736,7 +736,7 @@ void Screens::fill_settings(View* v) const {
       "The color of titles and highlights.",
       "How speeds are shown.",
       "0.6 g fills the circle in everyday driving. 1.2 g is for the track.",
-      "Automatic uses the GPS. If the dot goes left in a right turn, choose Swapped. A change starts a new session.",
+      "Automatic uses the GPS. If a right turn is called a left turn, choose Swapped. A change starts a new session.",
       "Shows the forces in the instrument cluster or head-up display too, in one of five looks. First choose your car in NBT Manager: Settings, Display, HUD / KOMBI.",
       "Compares the car's g-forces with its speed and the GPS, so that you can trust the numbers.",
       "Back to the live circle."};

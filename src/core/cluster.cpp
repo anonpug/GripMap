@@ -81,11 +81,12 @@ void ClusterDrawing::draw(Look look, const ClusterForces& now) {
     if (x_ || y_) line(0, 0, x_, y_, kDotInk);
   } else if (look == kOutlineLook) {
     // Around the bests: left, launch, right, braking.
-    const int corners[5][2] = {{-pixels(now.best[kLeftTurn]), 0},
-                               {0, -pixels(now.best[kLaunch])},
-                               {pixels(now.best[kRightTurn]), 0},
-                               {0, pixels(now.best[kBraking])},
-                               {-pixels(now.best[kLeftTurn]), 0}};
+    const int left = -kRightTurnGoes * pixels(now.best[kLeftTurn]);
+    const int corners[5][2] = {{left, 0},
+                               {0, kSpeedingUpGoes * pixels(now.best[kLaunch])},
+                               {kRightTurnGoes * pixels(now.best[kRightTurn]), 0},
+                               {0, -kSpeedingUpGoes * pixels(now.best[kBraking])},
+                               {left, 0}};
     for (unsigned i = 0; i < 4; ++i) {
       const int *a = corners[i], *b = corners[i + 1];
       const int* const before = corners[(i + 3) % 4];

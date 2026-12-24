@@ -175,7 +175,8 @@ void paint_dial(lv_event_t* e) {
     pen.disc(x + r * v.trail[i].x / 1000, y + r * v.trail[i].y / 1000, 2.6 * u, dial.accent,
              static_cast<lv_opa_t>(40 + 180 * age * age));
   }
-  static const int kWay[kBests][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
+  static const int kWay[kBests][2] = {
+      {-kRightTurnGoes, 0}, {kRightTurnGoes, 0}, {0, -kSpeedingUpGoes}, {0, kSpeedingUpGoes}};
   for (unsigned i = 0; i < kBests; ++i) {
     if (v.mark[i] <= 0) continue;
     const double mx = x + kWay[i][0] * r * v.mark[i] / 1000,
@@ -377,10 +378,13 @@ void draw_live(Canvas& c, const View& v, uint32_t accent, Dial* dial) {
   dial->live = &l;
   dial->accent = accent;
   c.art(kDialBox, paint_dial, dial, 0);
-  c.text(568, 83, 120, "GAS", kGrey, f.line, kCenter);
-  c.text(394, 210, 100, "LEFT", kGrey, f.line, kLeft);
-  c.text(568, 339, 120, "BRAKE", kGrey, f.line, kCenter);
-  c.text(764, 210, 100, "RIGHT", kGrey, f.line, kRight);
+  // What the driver does to send the dot there.
+  c.text(568, 83, 120, kSpeedingUpGoes > 0 ? "BRAKE" : "GAS", kGrey, f.line, kCenter);
+  c.text(568, 339, 120, kSpeedingUpGoes > 0 ? "GAS" : "BRAKE", kGrey, f.line, kCenter);
+  c.text(394, 195, 100, kRightTurnGoes < 0 ? "RIGHT" : "LEFT", kGrey, f.line, kLeft);
+  c.text(764, 195, 100, kRightTurnGoes < 0 ? "LEFT" : "RIGHT", kGrey, f.line, kRight);
+  c.text(394, 225, 100, "TURN", kGrey, f.line, kLeft);
+  c.text(764, 225, 100, "TURN", kGrey, f.line, kRight);
   c.text(764, 335, 100, l.ring, kGrey, f.line, kRight);
 
   c.outlined(best, kPanel, kStroke, 2);
