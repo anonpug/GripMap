@@ -165,7 +165,9 @@ class UserLaunchTest(unittest.TestCase):
                      % (self.side, self.forward)),
                     ("driving.speedActual", '{"speedActual":%d}' % self.speed),
                     ("navigation.GPSExtendedInfo",
-                     '{"GPSExtendedInfo":{"altitude":1,"heading":90.0000,"quality":3,"speed":0}}'),
+                     # More than the car is known to send: none of it may reach the log.
+                     '{"GPSExtendedInfo":{"altitude":7341,"heading":90.0000,"latitude":48.17683,'
+                     '"longitude":11.55917,"quality":3,"speed":0}}'),
                     ("vehicle.time", '{"time":{"hour":15,"minute":41,"second":9,"date":23,"month":12,'
                                      '"weekday":3,"year":2026}}')):
                 temporary = self.tmp / "cds-new"
@@ -248,8 +250,10 @@ class UserLaunchTest(unittest.TestCase):
         self.tap(PRESS)  # the next color, while it moves
         self.speed = 0
         app.wait(r"motion: 1")
-        app.wait(r"feed: .*\"lateral\":3.00.* (9\d|10\d) in 10 s", timeout=15)
+        app.wait(r"feed: .*\"lateral\":3.00.* heading 90, (9\d|10\d) in 10 s", timeout=15)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
+        log = "\n".join(app.seen) + app.buf.decode(errors="replace")
+        self.assertNotRegex(log, r"GPSExtendedInfo|altitude|7341|itude\":4|48\.17|11\.55")
         self.assertEqual(self.saved()[1], "settings 2 0 0 0 0 0")
         app = self.start("memory: loaded")
         self.assertEqual(app.stop(), 0, app.seen[-20:])

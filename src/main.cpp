@@ -2,6 +2,7 @@
 /* Grip Map as NBT Manager starts it: the bridge, the window, the first frame,
  * READY, then the loop. A health check draws an empty circle off screen and
  * touches neither the data folder nor car data. */
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -171,15 +172,16 @@ void App::tell_phone(uint64_t now) {
   phone_failed_ = failed;
 }
 
-/* For a test in the car, with the package's debug log switched on. */
+/* For a test in the car, with the package's debug log switched on. People attach
+ * logs to public issues: of the GPS record only the heading is written. */
 void App::report(uint64_t now) {
-  char accel[201], heading[201];
+  char accel[201], heading[24] = "none";
   if (!granted_ || !car_.read("driving.acceleration", accel, sizeof(accel), NULL)) accel[0] = 0;
-  if (!granted_ || !car_.read("navigation.GPSExtendedInfo", heading, sizeof(heading), NULL))
-    heading[0] = 0;
   const grip::Meter& m = screens_.meter();
-  log_debug("feed: %s %s, %u in 10 s, gap %u ms, checks %u and %u, slowest frame %u ms", accel,
-            heading, static_cast<unsigned>(m.feed().per_ten_seconds),
+  if (granted_ && m.feed().has_heading)
+    snprintf(heading, sizeof(heading), "%.0f", m.feed().heading);
+  log_debug("feed: %s heading %s, %u in 10 s, gap %u ms, checks %u and %u, slowest frame %u ms",
+            accel, heading, static_cast<unsigned>(m.feed().per_ten_seconds),
             static_cast<unsigned>(m.feed().longest_gap_ms), m.checker().speed_changes(),
             m.checker().turns(), static_cast<unsigned>(slowest_));
   slowest_ = 0;

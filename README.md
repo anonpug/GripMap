@@ -28,7 +28,7 @@
 
 ## Install
 
-Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) and opens from its **App Manager**. Once [NBTFoundry's community catalog](https://github.com/NBTFoundry/community-apps) has released it, it is in the **Apps** tab of the NBT Manager phone app. You can also [build and sign your own](docs/development.md).
+Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) and opens from its **App Manager**. It is in [NBTFoundry's community catalog](https://github.com/NBTFoundry/community-apps): install it from the **Apps** tab of the NBT Manager phone app. You can also [build and sign your own](docs/development.md).
 
 - **NBT Evo (iDrive 6):** the released package is for this unit.
 - **Original NBT (Intel x86):** only by building it yourself. It has not run in such a car, and NBT Manager's own support for this unit is in beta.
@@ -81,7 +81,7 @@ Open **Grip Map → Phone page** in the NBT Manager phone app. It shows the best
 - **It records only while it is on the screen.** NBT Manager pauses an app when iDrive takes over.
 - **One odd reading is no best.** Two readings in a row have to reach it. Readings above 2 g are left out.
 - **A launch starts from a standstill.** Speeding up while rolling is not one.
-- **It reads four values:** the acceleration, the speed, the car's clock and the GPS heading, not your position. Your bests stay on the head unit.
+- **It reads four values:** the acceleration, the speed, the car's clock and the GPS heading, not your position. The heading is also all the debug log writes of the GPS. Your bests stay on the head unit.
 - **It sends the car one thing at most:** the drawing for the cluster or head-up display, if you switch that on. NBT Manager calls this permission **send car commands**.
 - **Some cars send no forward reading.** The dot then uses the change in speed, which is rough, and braking and launches do not count for all time.
 
