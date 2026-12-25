@@ -7,7 +7,8 @@
 # GPS's heading (navigation.GPSExtendedInfo holds no position) and its clock.
 # It sends the car nothing but a drawing for the instrument cluster or head-up
 # display (hud), when its owner has switched that on. The phone's page only
-# shows what it holds.
+# shows what it holds. It has no use for the number keys: with number-keys they
+# stay iDrive's favourites (NBT Manager 0.57; an older one ignores it).
 --app
 gripmap
 --compat
@@ -17,7 +18,7 @@ nbt_6.5_armv7
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,live-settings,gamepad,touch,car-data,companion,hud
+status,live-settings,gamepad,touch,car-data,companion,hud,number-keys
 --bridge-cds
 driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo,vehicle.time
 --setting

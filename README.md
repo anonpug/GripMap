@@ -52,7 +52,8 @@ Every button works at any time, also while the car moves. Leave them to a passen
 
 - **Best** shows the best moments and **History** the last sessions. **Reset** ends the session and starts a new one, after a second press within ten seconds.
 - **Settings** has the accent color, mph or km/h, the outer ring (1.2 g, or 0.6 g for everyday driving), words around the circle (off as installed) and left and right, in case it calls a right turn a left one. The **Sensor check** is there too.
-- **BACK** goes back, and from the circle it closes the app. Holding it always closes. **OPTION** opens Settings.
+- **BACK** goes back one page, and from the circle it closes the app. One press is enough. Holding it closes from any page. **OPTION** opens Settings.
+- **The number keys** stay your iDrive favorites while Grip Map is open, from NBT Manager 0.57.
 
 ## In the cluster or head-up display
 

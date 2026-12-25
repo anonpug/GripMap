@@ -369,6 +369,29 @@ class UserLaunchTest(unittest.TestCase):
         self.assertEqual(app.stop(None), 0, app.seen[-20:])
         self.assertEqual(list(self.data.iterdir()), [], "a look around wrote a file")
 
+    def test_a_firm_press_of_back_is_enough(self):
+        for seconds in (0.7, 1.1):  # longer than the SDK's tap, shorter than its hold
+            app = self.start()
+            self.turn(1)
+            self.tap(PRESS)
+            self.send(BACK)
+            time.sleep(seconds)
+            self.send()  # one page back, once
+            time.sleep(0.5)
+            self.assertIsNone(app.proc.poll())
+            self.send(BACK)
+            time.sleep(seconds)
+            self.assertIsNone(app.proc.poll())  # only when it is let go
+            self.send()
+            app.wait(r"BACK: closing", timeout=3)
+            self.assertEqual(app.stop(None), 0, app.seen[-20:])
+        app = self.start()  # held long, from any page
+        self.turn(1)
+        self.tap(PRESS)
+        self.send(BACK)
+        app.wait(r"BACK held: closing", timeout=3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
+
     def test_without_permission_or_with_a_damaged_file(self):
         (self.data / "gripmap.dat").write_bytes(b"gripmap 1\nsettings 9")
         app = self.start("memory: damaged, starting afresh", caps="show,controller")
@@ -469,7 +492,7 @@ class PackageTest(unittest.TestCase):
                 command = [str(verify), "--platform", platform, str(package), str(public), "gripmap", "nbt_6.5_armv7"]
                 out = subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()
                 for line in ("app=gripmap", "bridge=1.26", "bridge-uses=show,controller,runner",
-                             "bridge-optional=status,live-settings,gamepad,touch,car-data,companion,hud",
+                             "bridge-optional=status,live-settings,gamepad,touch,car-data,companion,hud,number-keys",
                              "bridge-cds=driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo,vehicle.time"):
                     self.assertIn(line, out)
                 self.assertEqual(asset(package, "NOTICE.txt"), (ROOT / "legal/NOTICE.txt").read_bytes())

@@ -2,6 +2,8 @@
 
 ## 1.1.1
 
+- **One press of BACK leaves the app** from the circle, and goes back one page elsewhere. A press between 0.4 and 1.4 seconds did nothing, so BACK seemed to need a hold.
+- **The number keys stay your iDrive favorites** while the app is open. This needs NBT Manager 0.57.
 - **The debug log writes only the heading of the GPS record.** It wrote the whole record, which also has the altitude, and people attach logs to public issues. The log is off unless you switch it on in NBT Manager.
 
 ## 1.1.0
