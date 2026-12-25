@@ -35,7 +35,7 @@ Box button_box(unsigned i, unsigned count) {
   return b;
 }
 Box setting_box(unsigned i) {
-  const Box b = {44, 69 + 58 * static_cast<int>(i), 752, 54};
+  const Box b = {44, 66 + 44 * static_cast<int>(i), 752, 42};
   return b;
 }
 
@@ -147,7 +147,8 @@ struct Dial {
   const ViewLive* live;
   uint32_t accent;
 };
-const Box kDialBox = {490, 72, 276, 276};
+const Box kDialBox = {480, 62, 296, 296};
+const int kRadius = 126, kLabelledRadius = 108;  // smaller where words go around it
 
 /* The rings, where the car has been, the strongest of each kind and now. */
 void paint_dial(lv_event_t* e) {
@@ -155,7 +156,8 @@ void paint_dial(lv_event_t* e) {
   const ViewLive& v = *dial.live;
   const lv_area_t a = area_of(lv_event_get_current_target_obj(e));
   const double u = (a.x2 - a.x1 + 1) / static_cast<double>(kDialBox.w);
-  const double x = (a.x1 + a.x2) / 2.0, y = (a.y1 + a.y2) / 2.0, r = 108 * u;
+  const double x = (a.x1 + a.x2) / 2.0, y = (a.y1 + a.y2) / 2.0,
+               r = (v.labels ? kLabelledRadius : kRadius) * u;
   Pen pen(e);
   pen.disc(x, y, r, kDial);
   for (int i = 1; i <= 3; ++i) pen.ring(x, y, r * i / 3, 2 * u, kStroke);
@@ -175,7 +177,8 @@ void paint_dial(lv_event_t* e) {
     pen.disc(x + r * v.trail[i].x / 1000, y + r * v.trail[i].y / 1000, 2.6 * u, dial.accent,
              static_cast<lv_opa_t>(40 + 180 * age * age));
   }
-  static const int kWay[kBests][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
+  static const int kWay[kBests][2] = {
+      {-kRightTurnGoes, 0}, {kRightTurnGoes, 0}, {0, -kSpeedingUpGoes}, {0, kSpeedingUpGoes}};
   for (unsigned i = 0; i < kBests; ++i) {
     if (v.mark[i] <= 0) continue;
     const double mx = x + kWay[i][0] * r * v.mark[i] / 1000,
@@ -377,15 +380,19 @@ void draw_live(Canvas& c, const View& v, uint32_t accent, Dial* dial) {
   dial->live = &l;
   dial->accent = accent;
   c.art(kDialBox, paint_dial, dial, 0);
-  c.text(568, 83, 120, "GAS", kGrey, f.line, kCenter);
-  c.text(394, 210, 100, "LEFT", kGrey, f.line, kLeft);
-  c.text(568, 339, 120, "BRAKE", kGrey, f.line, kCenter);
-  c.text(764, 210, 100, "RIGHT", kGrey, f.line, kRight);
+  if (l.labels) {  // what the driver does to send the dot there
+    c.text(568, 83, 120, kSpeedingUpGoes > 0 ? "BRAKE" : "GAS", kGrey, f.line, kCenter);
+    c.text(568, 339, 120, kSpeedingUpGoes > 0 ? "GAS" : "BRAKE", kGrey, f.line, kCenter);
+    c.text(394, 195, 100, kRightTurnGoes < 0 ? "RIGHT" : "LEFT", kGrey, f.line, kLeft);
+    c.text(394, 225, 100, "TURN", kGrey, f.line, kLeft);
+    c.text(764, 195, 100, kRightTurnGoes < 0 ? "LEFT" : "RIGHT", kGrey, f.line, kRight);
+    c.text(764, 225, 100, "TURN", kGrey, f.line, kRight);
+  }
   c.text(764, 335, 100, l.ring, kGrey, f.line, kRight);
 
   c.outlined(best, kPanel, kStroke, 2);
   c.text(910, 85, 314, "SESSION BEST", kGrey, f.line, kLeft);
-  static const char* const kNames[kBests] = {"Left", "Right", "Braking", "Launch"};
+  static const char* const kNames[kBests] = {"Left turn", "Right turn", "Braking", "Launch"};
   for (unsigned i = 0; i < kBests; ++i) {
     const int y = 130 + 60 * static_cast<int>(i);
     c.text(910, y, 170, kNames[i], kWhite, f.line, kLeft);
@@ -462,8 +469,8 @@ void draw_settings(Canvas& c, const View& v, uint32_t accent) {
   for (unsigned i = 0; i < kSettingRows; ++i) {
     const Box b = setting_box(i);
     if (v.focus == static_cast<int>(i)) c.outlined(b, kField, kCyan, 3);
-    c.text(64, b.y + 27, 340, v.lines[i].label, kWhite, f.item, kLeft);
-    c.text(410, b.y + 27, 366, v.lines[i].value, tone_color(v.lines[i].tone, accent, kWhite),
+    c.text(64, b.y + 21, 340, v.lines[i].label, kWhite, f.item, kLeft);
+    c.text(410, b.y + 21, 366, v.lines[i].value, tone_color(v.lines[i].tone, accent, kWhite),
            f.item, kRight);
   }
   c.outlined(card, kPanel, kStroke, 2);

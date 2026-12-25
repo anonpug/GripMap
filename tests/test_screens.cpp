@@ -62,7 +62,7 @@ int main() {
   const View& v = b.pass();
   CHECK(v.focus == 0 && is(v.status, "Checking the readings"));
   CHECK(is(v.live.word, "Right turn") && is(v.live.more, "and light braking"));
-  CHECK(v.live.dot.x > 250 && v.live.dot.y > 50);  // right and down
+  CHECK(v.live.dot.x < -250 && v.live.dot.y < -50);  // pushed to the left and to the front
   static const PageKind kPages[] = {kBestPage, kHistoryPage, kSettingsPage};
   for (unsigned i = 0; i < 3; ++i) {
     if (i) b.key(kTurnRight, static_cast<int>(i));  // the knob is where it was
@@ -75,11 +75,11 @@ int main() {
       CHECK(is(v.lines[0].value, "Electric Blue") && !b.s.wants_save(false));
       CHECK(b.s.wants_save(true));  // on the disk at the next stop, or at the end
       b.key(kPress, 5);
-      b.key(kTurnRight, 4);
+      b.key(kTurnRight, 6);
       b.key(kPress);
       CHECK(v.page == kCheckPage);
       b.key(kBackKey);
-      CHECK(v.page == kSettingsPage && v.focus == 4);
+      CHECK(v.page == kSettingsPage && v.focus == 6);
     }
     b.key(kBackKey);
     CHECK(v.page == kLivePage && !b.s.closing());
@@ -121,8 +121,8 @@ int main() {
 
   // The sensor check.
   b.key(kOptionKey);
-  CHECK(is(v.lines[4].value, "Passed"));
-  b.key(kTurnRight, 4);
+  CHECK(is(v.lines[6].value, "Passed"));
+  b.key(kTurnRight, 6);
   b.key(kPress);
   CHECK(v.page == kCheckPage && v.focus == 1 && is(v.checks[0].value, "matches the speed"));
   CHECK(is(v.checks[1].value, "matches the GPS") && is(v.checks[2].value, "m/s2"));
@@ -131,7 +131,7 @@ int main() {
   CHECK(is(v.checks[0].value, "0 of 6 speed changes") && is(v.checks[1].value, "0 of 6 turns"));
   b.key(kTurnRight);
   b.key(kPress);
-  CHECK(v.page == kSettingsPage && is(v.lines[4].value, "Not finished"));
+  CHECK(v.page == kSettingsPage && is(v.lines[6].value, "Not finished"));
   b.key(kBackKey);
   CHECK(v.page == kLivePage);
 
@@ -143,8 +143,12 @@ int main() {
   b.key(kPress);
   CHECK(is(v.lines[0].value, "Electric Blue") && is(v.lines[1].value, "km/h"));
   b.key(kTurnRight, 2);
+  CHECK(is(v.lines[3].label, "Circle labels") && is(v.lines[3].value, "Off"));
   b.key(kPress);
-  CHECK(is(v.lines[3].value, "Normal"));
+  CHECK(is(v.lines[3].value, "On"));
+  b.key(kTurnRight);
+  b.key(kPress);
+  CHECK(is(v.lines[4].value, "Normal"));
   b.key(kTurnRight, 9);
   b.key(kPress);
   CHECK(v.page == kLivePage);
@@ -159,7 +163,8 @@ int main() {
   CHECK(!b.s.wants_save(true));
   Screens again(b.disk);
   CHECK(again.start(true, 5000) == kLoaded);
-  CHECK(again.settings().accent == 1 && again.settings().metric && again.settings().side == 1);
+  CHECK(again.settings().accent == 1 && again.settings().metric && again.settings().labels &&
+        again.settings().side == 1);
   CHECK(fabs(again.all_time(kBraking).g - best) < 0.001);
   CHECK(again.meter().trusted(kBraking) && again.meter().calibration().forward == kMatches);
 
@@ -240,13 +245,52 @@ int main() {
   y.d.has_gps = false;
   y.drive(4);
   y.key(kOptionKey);
-  y.key(kTurnRight, 3);
+  y.key(kTurnRight, 4);
   y.key(kPress);
-  CHECK(is(y.s.view().lines[4].value, "Passed"));
-  y.key(kTurnRight);
+  CHECK(is(y.s.view().lines[6].value, "Passed"));
+  y.key(kTurnRight, 2);
   y.key(kPress);
   CHECK(y.s.view().page == kCheckPage && is(y.s.view().checks[1].value, "set by you"));
   CHECK(!strstr(y.s.view().note, "GPS") && strstr(y.s.view().note, "as you set them"));
+
+  // The dot for the cluster, on any page and only from a whole, current reading.
+  {
+    Bench h;
+    ClusterForces now;
+    CHECK(!h.s.forces(&now));
+    h.d.noise = 0;
+    h.motion = kMoving;
+    h.d.go(h.s.meter(), 0.3, 0, 5);
+    h.d.go(h.s.meter(), -0.1, 0.35, 1);
+    const View& shown = h.pass();
+    CHECK(h.s.forces(&now) && now.x == shown.live.dot.x && now.y == shown.live.dot.y &&
+          now.x < -250);
+    CHECK(now.total > 0.35 && now.total < 0.38);
+    for (unsigned i = 0; i < kBests; ++i) CHECK(now.best[i] == shown.live.mark[i]);
+    CHECK(now.best[kRightTurn] > 250 && !now.best[kLeftTurn]);
+    h.key(kOptionKey);
+    h.key(kTurnRight, 5);
+    CHECK(is(shown.lines[5].label, "Cluster and HUD") && is(shown.lines[5].value, "Off"));
+    static const char* const kNames[] = {"Grip outline", "Ring", "Crosshair",   "Pointer",
+                                         "Number",       "Off",  "Grip outline"};
+    for (unsigned i = 0; i < 7; ++i) {
+      h.key(kPress);
+      CHECK(h.s.settings().cluster == (i + 1) % kLooks && is(shown.lines[5].value, kNames[i]));
+      CHECK(shown.lines[5].tone == (h.s.settings().cluster ? kWarn : kMuted));
+      CHECK(!strncmp(shown.note, h.s.settings().cluster ? "The car's display" : "Shows the", 9));
+    }
+    h.s.set_cluster(true);
+    h.pass();
+    CHECK(shown.lines[5].tone == kMuted && !strncmp(shown.note, "Shows the", 9));
+    CHECK(h.s.forces(&now));
+    h.d.now += 10000;
+    h.pass();
+    CHECK(!h.s.forces(&now));
+    h.s.meter().accel("{\"acceleration\":{\"lateral\":-3.00,\"longitudinal\":65535.00}}", 99999,
+                      h.d.now);
+    h.pass();
+    CHECK(!h.s.forces(&now));
+  }
 
   // Half a reading is called that.
   Bench x;
@@ -265,7 +309,7 @@ int main() {
   const double left = w.s.all_time(kLeftTurn).g, right = w.s.all_time(kRightTurn).g;
   CHECK(right > left + 0.1 && left > 0.2);
   w.key(kOptionKey);
-  w.key(kTurnRight, 3);
+  w.key(kTurnRight, 4);
   w.key(kPress);  // Normal: as the GPS found it
   CHECK(w.s.all_time(kLeftTurn).g == left && w.s.all_time(kRightTurn).g == right);
   w.key(kPress);  // Swapped
@@ -353,7 +397,7 @@ int main() {
       r.motion = static_cast<Motion>((seed >> 20) % 3);
     r.d.now += 50;
     const View& w = r.pass();
-    CHECK(w.focus >= -1 && w.focus < 6 && w.page <= kHistoryPage);
+    CHECK(w.focus >= -1 && w.focus < static_cast<int>(kSettingRows) && w.page <= kHistoryPage);
   }
   printf("test_screens: %u checks passed\n", checks_made);
 }

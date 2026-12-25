@@ -10,8 +10,19 @@ namespace {
 
 const char* const kAccentNames[kAccents] = {"BMW Orange",  "Electric Blue", "Neon Green",
                                             "Ultraviolet", "Race Red",      "Racing Yellow"};
+const char* const kLookNames[kLooks] = {"Off",       "Grip outline", "Ring",
+                                        "Crosshair", "Pointer",      "Number"};
 const uint64_t kSureMs = 10000;  // for the second press of what asks once more
-enum SettingRow { kAccentRow, kUnitRow, kRingRow, kSideRow, kCheckRow, kBackRow };
+enum SettingRow {
+  kAccentRow,
+  kUnitRow,
+  kRingRow,
+  kLabelRow,
+  kSideRow,
+  kClusterRow,
+  kCheckRow,
+  kBackRow
+};
 enum LiveButton { kBestButton, kHistoryButton, kResetButton, kSettingsButton };
 
 template <size_t N>
@@ -38,7 +49,7 @@ int16_t thousandths(double part) {
   return static_cast<int16_t>(fmax(fmin(part, 1), -1) * 1000);
 }
 ViewDot place(double side, double forward, double ring) {
-  double x = side / ring, y = -forward / ring;
+  double x = kRightTurnGoes * side / ring, y = kSpeedingUpGoes * forward / ring;
   const double far = sqrt(x * x + y * y);
   if (far > 1) x /= far, y /= far;  // on the outer ring, where it points
   const ViewDot d = {thousandths(x), thousandths(y)};
@@ -104,6 +115,7 @@ Screens::Screens(Disk& disk)
       failed_(false),
       all_time_(false),
       sure_(false),
+      cluster_(false),
       sure_at_(0),
       save_from_(0),
       page_(kLivePage),
@@ -379,9 +391,15 @@ void Screens::press() {
       case kRingRow:
         s.ring = !s.ring;
         break;
+      case kLabelRow:
+        s.labels = !s.labels;
+        break;
       case kSideRow:
         s.side = static_cast<int8_t>(s.side == 0 ? 1 : s.side == 1 ? -1 : 0);
         meter_.set_side(s.side, now_);
+        break;
+      case kClusterRow:
+        s.cluster = static_cast<uint8_t>((s.cluster + 1) % kLooks);
         break;
       case kCheckRow:
         go(kCheckPage);
@@ -437,6 +455,26 @@ void Screens::say_status(View* v) const {
   }
 }
 
+/* The force on the car now, as every display shows it. */
+bool Screens::force(Moment* m) const {
+  if (!car_data_ || !meter_.now(now_, m)) return false;
+  // Parked, the last digit would never rest, and the screen with it.
+  if (sqrt(m->side * m->side + m->forward * m->forward) < 0.03 && !moving_)
+    m->side = m->forward = 0;
+  return true;
+}
+
+bool Screens::forces(ClusterForces* out) const {
+  Moment m;
+  if (!force(&m) || !m.has_side || !m.has_forward) return false;
+  const ViewDot dot = place(m.side, m.forward, ring_g());
+  out->x = dot.x, out->y = dot.y;
+  for (unsigned i = 0; i < kBests; ++i)
+    out->best[i] = thousandths(meter_.session().best(i).g / ring_g());
+  out->total = sqrt(m.side * m.side + m.forward * m.forward);
+  return true;
+}
+
 void Screens::fill_live(View* v) const {
   static const char* const kNames[] = {"Best", "History", "Reset", "Settings"};
   for (unsigned i = 0; i < 4; ++i) say(v->buttons[i], kNames[i]);
@@ -444,17 +482,16 @@ void Screens::fill_live(View* v) const {
   v->button_count = 4;
 
   ViewLive& l = v->live;
+  l.labels = kept_.settings.labels;
   const double ring = ring_g();
   Moment m;
-  const bool current = car_data_ && meter_.now(now_, &m);
+  const bool current = force(&m);
   say(v->footer, sure_                               ? "This ends the session and starts a new one."
                  : !current || checked() == kMatches ? "For closed courses."
                  : checked() == kNoMatch             ? "See Sensor check in Settings."
                                          : "A few stops and turns finish the sensor check.");
   if (current) {
-    double total = sqrt(m.side * m.side + m.forward * m.forward);
-    // Parked, the last digit would never rest, and the screen with it.
-    if (total < 0.03 && !moving_) total = m.side = m.forward = 0;
+    const double total = sqrt(m.side * m.side + m.forward * m.forward);
     say_g(l.total, sizeof(l.total), fmin(total, 9.99));
     l.has_dot = 1;
     l.dot = place(m.side, m.forward, ring);
@@ -703,15 +740,18 @@ void Screens::fill_check(View* v) const {
 }
 
 void Screens::fill_settings(View* v) const {
-  static const char* const kLabels[kSettingRows] = {"Accent color",   "Speed",        "Outer ring",
-                                                    "Left and right", "Sensor check", "Back"};
+  static const char* const kLabels[kSettingRows] = {
+      "Accent color",   "Speed",           "Outer ring",   "Circle labels",
+      "Left and right", "Cluster and HUD", "Sensor check", "Back"};
   // One line each in the source: the head unit's compiler takes a split one for a lost comma.
   // clang-format off
   static const char* const kNotes[kSettingRows] = {
       "The color of titles and highlights.",
       "How speeds are shown.",
       "0.6 g fills the circle in everyday driving. 1.2 g is for the track.",
-      "Automatic uses the GPS. If the dot goes left in a right turn, choose Swapped. A change starts a new session.",
+      "Words around the circle: braking at the top, gas at the bottom, and the turns at the sides. The dot goes the way you are pushed.",
+      "Automatic uses the GPS. If a right turn is called a left turn, choose Swapped. A change starts a new session.",
+      "Shows the forces in the instrument cluster or head-up display too, in one of five looks. First choose your car in NBT Manager: Settings, Display, HUD / KOMBI.",
       "Compares the car's g-forces with its speed and the GPS, so that you can trust the numbers.",
       "Back to the live circle."};
   // clang-format on
@@ -724,7 +764,10 @@ void Screens::fill_settings(View* v) const {
   v->lines[kAccentRow].tone = kAccent;
   say(v->lines[kUnitRow].value, s.metric ? "km/h" : "mph");
   say(v->lines[kRingRow].value, s.ring ? "0.6 g" : "1.2 g");
+  say(v->lines[kLabelRow].value, s.labels ? "On" : "Off");
   say(v->lines[kSideRow].value, s.side == 0 ? "Automatic" : s.side == 1 ? "Normal" : "Swapped");
+  say(v->lines[kClusterRow].value, kLookNames[s.cluster]);
+  if (s.cluster && !cluster_) v->lines[kClusterRow].tone = kWarn;
   const Verdict found = checked();
   say(v->lines[kCheckRow].value, found == kMatches   ? "Passed"
                                  : found == kNoMatch ? "Does not match"
@@ -732,6 +775,10 @@ void Screens::fill_settings(View* v) const {
   v->lines[kCheckRow].tone = found == kMatches ? kGood : found == kNoMatch ? kBad : kWarn;
   say(v->note_title, kLabels[focus_]);
   say(v->note, kNotes[focus_]);
+  if (focus_ == kClusterRow && s.cluster && !cluster_)
+    say(v->note,
+        "The car's display takes no drawings just now. While parked, choose your car in NBT "
+        "Manager: Settings, Display, HUD / KOMBI.");
   say(v->status, "Settings");
   v->status_tone = kMuted;
   say(v->footer, !memory_.may_save()  ? "Settings cannot be saved."

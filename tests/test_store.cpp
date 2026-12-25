@@ -5,11 +5,23 @@
 #include "fake_disk.hpp"
 #include "store/memory.hpp"
 
+/* A file's text with the sum at its end. */
+static std::string sealed(const std::string& body) {
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < body.size(); ++i)
+    h = (h ^ static_cast<unsigned char>(body[i])) * 16777619u;
+  char end[20];
+  snprintf(end, sizeof(end), "end %08lx\n", static_cast<unsigned long>(h));
+  return body + end;
+}
+
 static Kept some(int n) {
   Kept k;
   k.settings.accent = static_cast<uint8_t>(n % 6);
   k.settings.metric = 1;
   k.settings.side = -1;
+  k.settings.labels = static_cast<uint8_t>(n % 2);
+  k.settings.cluster = static_cast<uint8_t>(n % kLooks);
   k.calibration.forward = kMatches;
   k.calibration.side = kNoMatch;
   k.calibration.in_g = true;
@@ -57,7 +69,7 @@ int main() {
     Memory damaged(disk);
     CHECK(damaged.load(&fresh) == kDamaged && disk.files.count("gripmap.bad"));
     CHECK(damaged.save(some(2)));
-    const std::string newer = "gripmap 3\nwhatever\n";
+    const std::string newer = "gripmap 4\nwhatever\n";
     disk.files["gripmap.dat"].assign(newer.begin(), newer.end());
     Memory older(disk);
     CHECK(older.load(&fresh) == kNewer && !older.save(some(1)));
@@ -70,18 +82,20 @@ int main() {
     CHECK(disk.files["gripmap.dat"].size() == 9);
   }
   {
-    // What version 0.1 wrote, before there were sessions.
-    const char kOld[] =
+    // What version 0.1 wrote, before there were sessions, and 1.0.0, before
+    // there was the cluster.
+    std::string old = sealed(
         "gripmap 1\nsettings 1 0 0 0\nchecks 1 1 0 1 -1\nbest 512 640 640 0\nbest 0 0 0 0\n"
-        "best 0 0 0 0\nbest 0 0 0 0\n";
-    std::string old = kOld;
-    uint32_t h = 2166136261u;
-    for (size_t i = 0; i < old.size(); ++i)
-      h = (h ^ static_cast<unsigned char>(old[i])) * 16777619u;
-    char end[20];
-    snprintf(end, sizeof(end), "end %08lx\n", static_cast<unsigned long>(h));
-    old += end;
+        "best 0 0 0 0\nbest 0 0 0 0\n");
     Kept was;
+    const std::string last = sealed(
+        "gripmap 2\nsettings 2 1 1 -1\nchecks 1 1 0 1 -1\nbest 512 640 640 0\nbest 0 0 0 0\n"
+        "best 0 0 0 0\nbest 0 0 0 0\nsession 20261223 1541 12 15 512 0 0 0\n");
+    CHECK(read_memory(last.data(), last.size(), &was) == kLoaded);
+    CHECK(was.settings.accent == 2 && was.settings.side == -1 && !was.settings.cluster &&
+          !was.settings.labels);
+    CHECK(was.sessions == 1 && was.history[0].minutes == 12);
+    CHECK(text(was).compare(0, 34, "gripmap 3\nsettings 2 1 1 -1 0 0\nch") == 0);
     CHECK(read_memory(old.data(), old.size(), &was) == kLoaded);
     CHECK(was.settings.accent == 1 && was.best[kLeftTurn].g == 0.512 && !was.sessions);
     // As much as there can be fits.

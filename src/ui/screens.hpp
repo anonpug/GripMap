@@ -35,6 +35,10 @@ class Screens {
   void save();
   const Best& all_time(unsigned kind) const { return kept_.best[kind]; }
   const Settings& settings() const { return kept_.settings; }
+  /* For the cluster, on any page; false without a whole, current reading. */
+  bool forces(ClusterForces* out) const;
+  /* Whether the car offers a place for the circle outside of iDrive's screen. */
+  void set_cluster(bool offered) { cluster_ = offered; }
   unsigned sessions() const { return kept_.sessions; }
 
   /* For the phone's page, which shows the same. */
@@ -46,6 +50,7 @@ class Screens {
   Stamp stamp() const { return stamp_; }
 
  private:
+  bool force(Moment* m) const;
   void go(PageKind page);
   Verdict checked() const;
   unsigned long minutes() const;
@@ -74,7 +79,7 @@ class Screens {
   uint64_t now_;
   Motion motion_;
   bool moving_;  // until the car is known to stand again
-  bool car_data_, closing_, dirty_, failed_, all_time_, sure_;
+  bool car_data_, closing_, dirty_, failed_, all_time_, sure_, cluster_;
   uint64_t sure_at_;
   uint64_t save_from_;  // not more often than every few seconds
   PageKind page_;

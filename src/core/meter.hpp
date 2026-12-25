@@ -20,6 +20,10 @@ namespace grip {
 
 static const double kGravity = 9.80665;
 
+/* Where the dot goes on every drawing: the way the people in the car are
+ * pushed. -1 is left or up, +1 right or down. */
+static const int kRightTurnGoes = -1, kSpeedingUpGoes = 1;
+
 /* A number after `"key":` in iDrive's JSON; false without one. */
 bool json_number(const char* text, const char* key, double* out);
 

@@ -2,9 +2,12 @@
 /* Grip Map as NBT Manager starts it: the bridge, the window, the first frame,
  * READY, then the loop. A health check draws an empty circle off screen and
  * touches neither the data folder nor car data. */
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
+#include "app/back_key.hpp"
+#include "app/cluster.hpp"
 #include "app/phone.hpp"
 #include "app/repaint.hpp"
 #include "core/stamp.hpp"
@@ -76,6 +79,7 @@ class App {
   App(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, grip::Disk& disk)
       : lifecycle_(lifecycle),
         window_(window),
+        back_(window),
         screens_(disk),
         granted_(false),
         phone_failed_(false),
@@ -97,6 +101,7 @@ class App {
       granted_ = car_.init();
       log_info("car data %s", granted_ ? "available" : "not granted");
       log_info("phone page %s", phone_.start() ? "on" : "off");
+      log_info("cluster and head-up display %s", cluster_.start() ? "granted" : "not granted");
     }
     screens_.tick(now, grip::kMotionUnknown, granted_ || !load);
     screens_.refresh();
@@ -120,12 +125,14 @@ class App {
 
   nbt::app::Lifecycle& lifecycle_;
   nbt::ui::Window& window_;
+  grip::BackKey back_;
   Screens screens_;
   grip::Painter painter_;
   nbt::app::CarData car_;
   grip::Standstill still_;
   grip::CarClock clock_;
   grip::Phone phone_;
+  grip::Cluster cluster_;
   bool granted_, phone_failed_, due_, gave_up_;
   uint64_t drawn_at_, slowest_;
   grip::Motion told_;
@@ -168,15 +175,16 @@ void App::tell_phone(uint64_t now) {
   phone_failed_ = failed;
 }
 
-/* For a test in the car, with the package's debug log switched on. */
+/* For a test in the car, with the package's debug log switched on. People attach
+ * logs to public issues: of the GPS record only the heading is written. */
 void App::report(uint64_t now) {
-  char accel[201], heading[201];
+  char accel[201], heading[24] = "none";
   if (!granted_ || !car_.read("driving.acceleration", accel, sizeof(accel), NULL)) accel[0] = 0;
-  if (!granted_ || !car_.read("navigation.GPSExtendedInfo", heading, sizeof(heading), NULL))
-    heading[0] = 0;
   const grip::Meter& m = screens_.meter();
-  log_debug("feed: %s %s, %u in 10 s, gap %u ms, checks %u and %u, slowest frame %u ms", accel,
-            heading, static_cast<unsigned>(m.feed().per_ten_seconds),
+  if (granted_ && m.feed().has_heading)
+    snprintf(heading, sizeof(heading), "%.0f", m.feed().heading);
+  log_debug("feed: %s heading %s, %u in 10 s, gap %u ms, checks %u and %u, slowest frame %u ms",
+            accel, heading, static_cast<unsigned>(m.feed().per_ten_seconds),
             static_cast<unsigned>(m.feed().longest_gap_ms), m.checker().speed_changes(),
             m.checker().turns(), static_cast<unsigned>(slowest_));
   slowest_ = 0;
@@ -210,7 +218,7 @@ int App::run() {
     }
     passed = now;
 
-    window_.poll(now);
+    back_.poll(now);
     look(now);
     const grip::Motion motion = still_.motion(now);
     if (motion != told_) log_debug("motion: %d", static_cast<int>(motion));
@@ -253,6 +261,7 @@ int App::run() {
     show(now);
     if (lifecycle_.stopping()) break;
     tell_phone(now);
+    cluster_.update(screens_, now);
     if (screens_.wants_save(false)) {
       save();
       passed = monotonic_ms();
@@ -269,6 +278,7 @@ int App::run() {
       idle.waited(start, monotonic_ms());
     }
   }
+  cluster_.stop();
   if (screens_.wants_save(true)) save();
   return gave_up_ ? 1 : 0;
 }

@@ -29,6 +29,8 @@ SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 PRESS, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 PAGE_FD = 11  # where NBT Manager passes the phone's page; kept free here
 os.dup2(os.open(os.devnull, os.O_RDWR), PAGE_FD)
+HUD_FD = 21  # and the channel to the cluster and the head-up display
+os.dup2(os.open(os.devnull, os.O_RDWR), HUD_FD)
 
 
 def xvfb():
@@ -163,7 +165,9 @@ class UserLaunchTest(unittest.TestCase):
                      % (self.side, self.forward)),
                     ("driving.speedActual", '{"speedActual":%d}' % self.speed),
                     ("navigation.GPSExtendedInfo",
-                     '{"GPSExtendedInfo":{"altitude":1,"heading":90.0000,"quality":3,"speed":0}}'),
+                     # More than the car is known to send: none of it may reach the log.
+                     '{"GPSExtendedInfo":{"altitude":7341,"heading":90.0000,"latitude":48.17683,'
+                     '"longitude":11.55917,"quality":3,"speed":0}}'),
                     ("vehicle.time", '{"time":{"hour":15,"minute":41,"second":9,"date":23,"month":12,'
                                      '"weekday":3,"year":2026}}')):
                 temporary = self.tmp / "cds-new"
@@ -188,7 +192,16 @@ class UserLaunchTest(unittest.TestCase):
             env.update(NBT_COMPANION_FD=str(PAGE_FD), NBT_COMPANION_EVENTS=str(self.events))
         if "car-data" in caps:
             env["NBT_CDS_DIR"] = str(self.cds)
-        app = App(env, pass_fds=(self.app_end.fileno(), PAGE_FD))
+        if "hud" in caps:
+            theirs, self.hud = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+            theirs.setblocking(False)
+            self.hud.settimeout(3)
+            self.addCleanup(self.hud.close)
+            os.dup2(theirs.fileno(), HUD_FD)
+            theirs.close()
+            env["NBT_HUD_FD"] = str(HUD_FD)
+        app = App(env, pass_fds=(self.app_end.fileno(), PAGE_FD, HUD_FD))
+        os.dup2(os.open(os.devnull, os.O_RDWR), HUD_FD)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(r"ready, 1280x480")
         self.assertRegex("\n".join(app.seen), memory)
@@ -230,16 +243,18 @@ class UserLaunchTest(unittest.TestCase):
         self.tap(PRESS)  # Settings
         self.tap(PRESS)  # the next accent color
         app.wait(r"saved in", timeout=8)
-        self.assertEqual(self.saved()[:2], ["gripmap 2", "settings 1 0 0 0"])
+        self.assertEqual(self.saved()[:2], ["gripmap 3", "settings 1 0 0 0 0 0"])
         self.speed, self.side = 57, 3.0
         app.wait(r"motion: 2")
         time.sleep(0.2)
         self.tap(PRESS)  # the next color, while it moves
         self.speed = 0
         app.wait(r"motion: 1")
-        app.wait(r"feed: .*\"lateral\":3.00.* (9\d|10\d) in 10 s", timeout=15)
+        app.wait(r"feed: .*\"lateral\":3.00.* heading 90, (9\d|10\d) in 10 s", timeout=15)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
-        self.assertEqual(self.saved()[1], "settings 2 0 0 0")
+        log = "\n".join(app.seen) + app.buf.decode(errors="replace")
+        self.assertNotRegex(log, r"GPSExtendedInfo|altitude|7341|itude\":4|48\.17|11\.55")
+        self.assertEqual(self.saved()[1], "settings 2 0 0 0 0 0")
         app = self.start("memory: loaded")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
@@ -265,6 +280,84 @@ class UserLaunchTest(unittest.TestCase):
         self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertRegex("\n".join(self.saved()), r"session 20261223 1541 \d+ 0 (306 0|0 306) 0 0")
 
+    def offer(self, features):
+        """What NBT Manager says the car's display takes (the SDK's nbt/hud_wire.h)."""
+        now = int(time.monotonic() * 1000)
+        self.hud.send(struct.pack("<BBBBQI97s", 1, 5, features, 0, now, 0, b""))
+
+    def frame(self):
+        """The next drawing: its kind, and its lines and boxes."""
+        data = self.hud.recv(5000)
+        version, kind, count, zero, at, number, body = struct.unpack("<BBBBQI97s", data)
+        self.assertEqual((version, zero, number), (1, 0, 0))
+        self.assertLess(abs(time.monotonic() * 1000 - at), 1000)
+        self.assertEqual(body[6 * count:].strip(b"\0"), b"")
+        return kind, [tuple(body[6 * i:6 * i + 6]) for i in range(count)]
+
+    def test_the_circle_goes_to_the_cluster_when_switched_on(self):
+        app = self.start(caps="show,controller,car-data,hud")
+        self.assertIn("head-up display granted", "\n".join(app.seen))
+        self.speed, self.side = 57, 3.0
+        app.wait(r"motion: 2")
+        self.offer(31)
+        self.hud.settimeout(0.7)
+        with self.assertRaises(socket.timeout):  # off until its owner wants it
+            self.frame()
+        self.hud.settimeout(3)
+        self.turn(3)
+        self.tap(PRESS)
+        self.turn(5)
+        self.tap(PRESS)
+        self.offer(31)
+        def newest():  # past what was sent before the last press
+            time.sleep(0.4)
+            self.hud.settimeout(0)
+            while True:
+                try:
+                    self.frame()
+                except BlockingIOError:
+                    break
+            self.hud.settimeout(3)
+            self.offer(31)
+            return self.frame()
+
+        # Grip outline, Ring, Crosshair, Pointer, Number, each a press away.
+        for lines, boxes in ((3, 1), (10, 1), (2, 1), (3, 1), (0, 9)):
+            kind, shapes = newest()
+            self.assertEqual((kind, sum(not s[5] for s in shapes), sum(s[5] for s in shapes)), (7, lines, boxes))
+            self.offer(31)
+            self.tap(PRESS)
+        self.offer(31)
+        while self.frame()[0] != 0:  # Off again
+            pass
+        self.tap(PRESS)
+        kind, shapes = newest()
+        boxes = [s for s in shapes if s[5]]
+        self.assertEqual([(s[4], s[1] + s[3]) for s in boxes], [(3, 94)])  # amber, level
+        self.assertEqual(abs((boxes[0][0] + boxes[0][2]) // 2 - 80), 10)  # 0.31 of 1.2 g
+        start, count = time.monotonic(), 0
+        while time.monotonic() - start < 2:
+            self.offer(31)
+            self.assertEqual(self.frame()[0], 7)
+            count += 1
+        self.assertIn(count, range(12, 24))
+        self.feeding.clear()  # nothing current any more: taken back at once, and once
+        deadline = time.monotonic() + 6
+        while self.frame()[0] != 0:
+            self.assertLess(time.monotonic(), deadline)
+            self.offer(31)
+        self.feeding.set()
+        self.offer(31)
+        self.assertEqual(self.frame()[0], 7)
+        self.offer(1)  # a display for text only
+        while self.frame()[0] != 0:
+            pass
+        self.offer(31)
+        self.assertEqual(self.frame()[0], 7)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        while self.frame()[0] != 0:
+            pass
+
     def test_back_closes(self):
         app = self.start()
         self.turn(1)
@@ -275,6 +368,38 @@ class UserLaunchTest(unittest.TestCase):
         app.wait(r"BACK: closing", timeout=3)
         self.assertEqual(app.stop(None), 0, app.seen[-20:])
         self.assertEqual(list(self.data.iterdir()), [], "a look around wrote a file")
+
+    def test_a_firm_press_of_back_is_enough(self):
+        for seconds in (0.7, 1.1):  # longer than the SDK's tap, shorter than its hold
+            app = self.start()
+            self.turn(1)
+            self.tap(PRESS)
+            self.send(BACK)
+            time.sleep(seconds)
+            self.send()  # one page back, once
+            time.sleep(0.5)
+            self.assertIsNone(app.proc.poll())
+            self.send(BACK)
+            time.sleep(seconds)
+            self.assertIsNone(app.proc.poll())  # only when it is let go
+            self.send()
+            app.wait(r"BACK: closing", timeout=3)
+            self.assertEqual(app.stop(None), 0, app.seen[-20:])
+        app = self.start()  # the link goes while BACK is down: that is no press
+        self.send(BACK)
+        time.sleep(0.7)
+        self.sequence += 1
+        self.controller.send(struct.pack("<BBBBIIi", 0x43, 1, 0, 0, self.sequence, 0, self.rotation))
+        time.sleep(1)
+        self.assertIsNone(app.proc.poll())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertNotIn("closing", "\n".join(app.seen))
+        app = self.start()  # held long, from any page
+        self.turn(1)
+        self.tap(PRESS)
+        self.send(BACK)
+        app.wait(r"BACK held: closing", timeout=3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
 
     def test_without_permission_or_with_a_damaged_file(self):
         (self.data / "gripmap.dat").write_bytes(b"gripmap 1\nsettings 9")
@@ -375,8 +500,8 @@ class PackageTest(unittest.TestCase):
                                 "--output", str(package), str(payload)], cwd=ROOT, check=True, capture_output=True)
                 command = [str(verify), "--platform", platform, str(package), str(public), "gripmap", "nbt_6.5_armv7"]
                 out = subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()
-                for line in ("app=gripmap", "bridge=1.11", "bridge-uses=show,controller,runner",
-                             "bridge-optional=status,live-settings,gamepad,touch,car-data,companion",
+                for line in ("app=gripmap", "bridge=1.26", "bridge-uses=show,controller,runner",
+                             "bridge-optional=status,live-settings,gamepad,touch,car-data,companion,hud,number-keys",
                              "bridge-cds=driving.acceleration,driving.speedActual,navigation.GPSExtendedInfo,vehicle.time"):
                     self.assertIn(line, out)
                 self.assertEqual(asset(package, "NOTICE.txt"), (ROOT / "legal/NOTICE.txt").read_bytes())

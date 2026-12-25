@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.1
+
+- **One press of BACK leaves the app** from the circle, and goes back one page elsewhere. A press between 0.4 and 1.4 seconds did nothing, so BACK seemed to need a hold.
+- **The number keys stay your iDrive favorites** while the app is open. This needs NBT Manager 0.57.
+- **The debug log writes only the heading of the GPS record.** It wrote the whole record, which also has the altitude, and people attach logs to public issues. The log is off unless you switch it on in NBT Manager.
+
+## 1.1.0
+
+Not released in the catalog: 1.1.1 has all of it.
+
+- **G-forces in the instrument cluster or head-up display**, off by default: **Settings → Cluster and HUD**, with five looks: Grip outline, Ring, Crosshair, Pointer and Number. Experimental, and not tried in a car yet. It needs NBT Manager 0.54.0 and its new permission to send car commands, which Grip Map uses only for this drawing.
+- **The dot goes the way you are pushed:** up when braking, down on the gas, left in a right turn and right in a left turn. It was the other way round. The numbers, bests and history are the same.
+- **A bigger circle without words around it.** **Settings → Circle labels** brings back brake, gas and the turns.
+- The session's bests say Left turn and Right turn.
+- Built with version 0.26.0 of the SDK.
+
 ## 1.0.0
 
 - **Clearer screens:** Best, History, Reset and Settings under the circle, and the knob starts on Best, not on Reset. Gas and brake stand above and below the circle.
