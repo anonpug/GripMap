@@ -33,7 +33,9 @@ class BackKey : public nbt::ui::InputObserver {
                              const nbt::controller::Event&) {
     const bool down = (state.keys & NBT_CONTROLLER_BACK) != 0;
     if (down && !down_) since_ = now_;
-    if (!down && down_ && now_ - since_ >= tap_ms_) window_.nav().push(nbt::ui::kNavBack);
+    // A lost link lets go of every key: nobody pressed anything then.
+    if (!down && down_ && state.connected && now_ - since_ >= tap_ms_)
+      window_.nav().push(nbt::ui::kNavBack);
     down_ = down;
   }
 

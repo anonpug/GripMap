@@ -385,6 +385,15 @@ class UserLaunchTest(unittest.TestCase):
             self.send()
             app.wait(r"BACK: closing", timeout=3)
             self.assertEqual(app.stop(None), 0, app.seen[-20:])
+        app = self.start()  # the link goes while BACK is down: that is no press
+        self.send(BACK)
+        time.sleep(0.7)
+        self.sequence += 1
+        self.controller.send(struct.pack("<BBBBIIi", 0x43, 1, 0, 0, self.sequence, 0, self.rotation))
+        time.sleep(1)
+        self.assertIsNone(app.proc.poll())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertNotIn("closing", "\n".join(app.seen))
         app = self.start()  # held long, from any page
         self.turn(1)
         self.tap(PRESS)
