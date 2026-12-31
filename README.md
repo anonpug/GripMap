@@ -8,7 +8,7 @@
 
 <img src="docs/assets/live.png" alt="Grip Map in a right turn: 0.71 g, the dot and its trail on the circle, and the best of the session" width="960">
 
-> **Tried in one car so far**, with NBT Evo: version 0.2.1 worked there as far as its owner can tell. 1.0.0 has clearer screens and fixes, checked on a computer. Other cars may send their g-forces differently or not at all: the sensor check on the first drive finds out.
+> **Tried in one car so far**, with NBT Evo: version 0.2.1 worked there as far as its owner can tell. Later versions have been checked on a computer only. Other cars may send their g-forces differently or not at all: the sensor check on the first drive finds out.
 
 *Previews of the iDrive screens with made-up numbers, not in-car photos.*
 
@@ -28,7 +28,7 @@
 
 ## Install
 
-Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) and opens from its **App Manager**. It is in [NBTFoundry's community catalog](https://github.com/NBTFoundry/community-apps): install it from the **Apps** tab of the NBT Manager phone app. You can also [build and sign your own](docs/development.md).
+Grip Map runs in [NBT Manager](https://github.com/NBTFoundry/manager) 0.54.0 or later and opens from its **App Manager**. It is in [NBTFoundry's community catalog](https://github.com/NBTFoundry/community-apps): install it from the **Apps** tab of the NBT Manager phone app. You can also [build and sign your own](docs/development.md).
 
 - **NBT Evo (iDrive 6):** the released package is for this unit.
 - **Original NBT (Intel x86):** only by building it yourself. It has not run in such a car, and NBT Manager's own support for this unit is in beta.
@@ -57,7 +57,7 @@ Every button works at any time, also while the car moves. Leave them to a passen
 
 ## In the cluster or head-up display
 
-Experimental, and not tried in a car yet. It needs NBT Manager 0.54.0 or later and a car that NBT Manager can draw in.
+Experimental, and not tried in a car yet. It needs a car that NBT Manager can draw in.
 
 1. While parked, choose your car in NBT Manager under **Settings → Display → HUD / KOMBI**.
 2. In Grip Map, press **Settings → Cluster and HUD** until it says the look you want. Yellow means that the car's display takes no drawings just now.
