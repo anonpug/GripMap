@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2
+
+- Built with version 0.29.2 of the SDK. The SDK waits its full time again, so the app is no longer woken early while nothing happens.
+- The SDK counts a firm press of BACK itself now, so Grip Map's own fix for that is gone. A lost controller connection still never counts as a press.
+- Without permission for car data, the circle says how to allow it.
+
 ## 1.1.1
 
 - **One press of BACK leaves the app** from the circle, and goes back one page elsewhere. A press between 0.4 and 1.4 seconds did nothing, so BACK seemed to need a hold.
