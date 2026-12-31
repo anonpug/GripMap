@@ -487,6 +487,7 @@ void Screens::fill_live(View* v) const {
   Moment m;
   const bool current = force(&m);
   say(v->footer, sure_                               ? "This ends the session and starts a new one."
+                 : !car_data_                        ? "Allow car data in NBT Manager, then reopen."
                  : !current || checked() == kMatches ? "For closed courses."
                  : checked() == kNoMatch             ? "See Sensor check in Settings."
                                          : "A few stops and turns finish the sensor check.");
@@ -783,6 +784,7 @@ void Screens::fill_settings(View* v) const {
   v->status_tone = kMuted;
   say(v->footer, !memory_.may_save()  ? "Settings cannot be saved."
                  : focus_ < kCheckRow ? "Press to change"
+                 : focus_ == kBackRow ? "Press to go back"
                                       : "Press to open");
 }
 

@@ -52,6 +52,7 @@ int main() {
     b.s.tick(b.d.now, kMotionUnknown, false);
     b.s.refresh();
     CHECK(is(b.s.view().status, "Car data is not allowed"));
+    CHECK(is(b.s.view().footer, "Allow car data in NBT Manager, then reopen."));
   }
   Bench b;
   b.d.noise = 0;
@@ -121,8 +122,11 @@ int main() {
 
   // The sensor check.
   b.key(kOptionKey);
-  CHECK(is(v.lines[6].value, "Passed"));
-  b.key(kTurnRight, 6);
+  CHECK(is(v.lines[6].value, "Passed") && is(v.footer, "Press to change"));
+  b.key(kTurnRight, 7);
+  CHECK(is(v.footer, "Press to go back"));
+  b.key(kTurnLeft);
+  CHECK(is(v.footer, "Press to open"));
   b.key(kPress);
   CHECK(v.page == kCheckPage && v.focus == 1 && is(v.checks[0].value, "matches the speed"));
   CHECK(is(v.checks[1].value, "matches the GPS") && is(v.checks[2].value, "m/s2"));

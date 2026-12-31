@@ -6,8 +6,8 @@
 #include <string.h>
 #include <time.h>
 
-#include "app/back_key.hpp"
 #include "app/cluster.hpp"
+#include "app/lost_link.hpp"
 #include "app/phone.hpp"
 #include "app/repaint.hpp"
 #include "core/stamp.hpp"
@@ -79,7 +79,7 @@ class App {
   App(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, grip::Disk& disk)
       : lifecycle_(lifecycle),
         window_(window),
-        back_(window),
+        lost_(window),
         screens_(disk),
         granted_(false),
         phone_failed_(false),
@@ -125,7 +125,7 @@ class App {
 
   nbt::app::Lifecycle& lifecycle_;
   nbt::ui::Window& window_;
-  grip::BackKey back_;
+  grip::LostLink lost_;
   Screens screens_;
   grip::Painter painter_;
   nbt::app::CarData car_;
@@ -218,7 +218,7 @@ int App::run() {
     }
     passed = now;
 
-    back_.poll(now);
+    window_.poll(now);
     look(now);
     const grip::Motion motion = still_.motion(now);
     if (motion != told_) log_debug("motion: %d", static_cast<int>(motion));
