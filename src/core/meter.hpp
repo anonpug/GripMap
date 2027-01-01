@@ -20,6 +20,9 @@ namespace grip {
 
 static const double kGravity = 9.80665;
 
+/* In g, the most a hill pulls on a car that stands: less is no driving. */
+static const double kHill = 0.15;
+
 /* Where the dot goes on every drawing: the way the people in the car are
  * pushed. -1 is left or up, +1 right or down. */
 static const int kRightTurnGoes = -1, kSpeedingUpGoes = 1;
@@ -160,7 +163,8 @@ class Session {
   struct Run {
     bool open, rough;
     double peak, from, to;
-    uint64_t began, last_strong;
+    double mark;  // the furthest the speed got: the most of a launch, the least of braking
+    uint64_t began, last_strong, mark_at;
   };
   void run(Run& r, unsigned kind, double g, double now_g, double open_at, bool may_open, bool rough,
            uint64_t at);

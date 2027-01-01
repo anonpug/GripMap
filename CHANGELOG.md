@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3
+
+- **A car that stands on a hill says Standing still.** It said Braking or Speeding up, and on a steep hill it drew over the last drive's trail.
+- **Hard braking at the bottom of a long hill is no longer missed**, and the time of a best launch or braking stops where the speed stops changing. On a hill it could run on for half a minute.
+- **The time of a session starts when the car first moves.** Standing with the app open before a drive counted as driving.
+- A note on a wide screen no longer splits a number such as 1.2 g over two lines.
+
 ## 1.1.2
 
 - Built with version 0.29.2 of the SDK. The SDK waits its full time again, so the app is no longer woken early while nothing happens.

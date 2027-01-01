@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -220,6 +221,27 @@ void paint_gauge(lv_event_t* e) {
   }
 }
 
+/* `s` with its lines broken at spaces only. The kit's LVGL also breaks after
+ * "." or "-", which splits "1.2 g" over two lines. */
+void at_spaces(const char* s, const lv_font_t* font, int32_t width, char* out, size_t room) {
+  snprintf(out, room, "%s", s);
+  char* line = out;
+  char* space = NULL;  // the last one in the line
+  for (char* p = out;; ++p) {
+    const char end = *p;
+    if (end && end != ' ') continue;
+    *p = 0;
+    const bool over = draw::text_width(line, font) > width;
+    *p = end;
+    if (over && space) {
+      *space = '\n';
+      line = space + 1;
+    }
+    if (!end) return;
+    space = p;
+  }
+}
+
 class Canvas {
  public:
   bool ok;
@@ -276,13 +298,27 @@ class Canvas {
     return static_cast<int>(size.y / lv_font_get_line_height(fonts.line));
   }
   void paragraph(int x, int y, int w, const char* s, uint32_t color, int lines) {
+    char text[sizeof(View().note)];
+    at_spaces(s, fonts.line, fit.px(w), text, sizeof(text));
     if (cut_) {
-      const int needs = this->lines(s, w);
+      const int needs = this->lines(text, w);
       if (needs > lines) cut_(s, needs, lines);
     }
-    ok = draw::paragraph(screen_, s, fonts.line, color, fit.ox + fit.px(x), fit.oy + fit.py(y),
-                         fit.px(w), lines) &&
-         ok;
+    lv_obj_t* label = draw::paragraph(screen_, text, fonts.line, color, fit.ox + fit.px(x),
+                                      fit.oy + fit.py(y), fit.px(w), lines);
+    if (!label) ok = false;
+    if (label && cut_) split(label, text);
+  }
+  /* For the tests: a word or a number over two lines. */
+  void split(lv_obj_t* label, const char* text) const {
+    lv_obj_update_layout(label);
+    lv_point_t before = {0, 0}, at = {0, 0};
+    for (uint32_t i = 1; text[i]; ++i) {
+      if (strchr(" \n", text[i - 1]) || strchr(" \n", text[i])) continue;
+      lv_label_get_letter_pos(label, i - 1, &before);
+      lv_label_get_letter_pos(label, i, &at);
+      if (at.y != before.y) cut_(text, static_cast<int32_t>(i), -1);
+    }
   }
   void logo() { art(kLogo, paint_logo, NULL, 0); }
   /* `what` stays valid until the frame is drawn. */

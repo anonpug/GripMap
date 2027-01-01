@@ -27,6 +27,7 @@ struct Bench {
   }
   void drive(int blocks) {
     motion = kMoving;
+    pass();  // as the app does all the while
     for (int i = 0; i < blocks; ++i) d.block(s.meter()), pass();
     motion = kStandingStill;
     pass();
@@ -53,6 +54,26 @@ int main() {
     b.s.refresh();
     CHECK(is(b.s.view().status, "Car data is not allowed"));
     CHECK(is(b.s.view().footer, "Allow car data in NBT Manager, then reopen."));
+  }
+  {  // Parked on a hill the car seems to pull: no braking, and no trail.
+    Bench h;
+    h.d.noise = 0;
+    h.drive(1);
+    const Session& drive = h.s.meter().session();
+    const float newest = drive.trail(drive.trail_count() - 1).forward;
+    for (uint64_t i = 1; i <= 600; ++i) {
+      char text[96];
+      snprintf(text, sizeof(text), "{\"acceleration\":{\"lateral\":0.00,\"longitudinal\":%.2f}}",
+               -0.12 * kGravity);
+      h.s.meter().accel(text, 5000000 + i, h.d.now += 50);
+      if (i % 20 == 0) h.s.meter().speed("{\"speedActual\":0}", 6000000 + i, h.d.now);
+    }
+    CHECK(is(h.pass().live.word, "Standing still") && is(h.s.view().live.more, ""));
+    CHECK(is(h.s.view().live.total, "0.12"));
+    CHECK(drive.trail(drive.trail_count() - 1).forward == newest);
+    h.s.meter().accel("{\"acceleration\":{\"lateral\":0.00,\"longitudinal\":3.00}}", 7000000,
+                      h.d.now += 50);
+    CHECK(is(h.pass().live.word, "Speeding up"));  // off, before the speed says so
   }
   Bench b;
   b.d.noise = 0;
@@ -375,6 +396,20 @@ int main() {
     }
     CHECK(t.sessions() == 1 && is(t.view().status, "1 to 1 of 1"));
   }
+
+  // Standing with the app open before the drive is no driving.
+  Bench late;
+  late.d.now += 30 * 60000;
+  late.pass();
+  late.drive(4);  // of 76 s each
+  late.key(kPress);
+  CHECK(late.s.view().page == kBestPage && is(late.s.view().footer, "5 min driven"));
+  late.key(kTurnRight, 2), late.key(kPress, 2);  // cleared: the time starts over
+  CHECK(is(late.s.view().footer, "Under 1 min driven"));
+  late.d.now += 30 * 60000;
+  late.pass();
+  late.drive(1);
+  CHECK(is(late.s.view().footer, "1 min driven"));
 
   // A speed that stops coming does not make the session longer.
   Bench c;

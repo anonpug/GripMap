@@ -26,7 +26,7 @@ struct Settings {
 struct Entry {
   uint32_t date;     // 20261223; 0 when the car's clock was not known
   uint16_t time;     // 1541
-  uint16_t minutes;  // from its start to the last time the car moved
+  uint16_t minutes;  // from the first to the last time the car moved in it
   uint8_t trusted;   // a bit for each best whose readings had passed the checks
   double g[kBests];
   Entry() : date(0), time(0), minutes(0), trusted(0) {

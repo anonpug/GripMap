@@ -324,6 +324,38 @@ static void outline() {
   CHECK(s.reach(0) == 0);
 }
 
+/* Down a long hill the tilt alone reads like light braking, whether the car
+ * gains speed or holds it. The hard braking at the bottom is timed on its own. */
+static void descent() {
+  for (int gaining = 0; gaining < 2; ++gaining) {
+    Meter m;
+    uint64_t now = 1000;
+    for (; now < 5000; now += 100) say(m, now, 80, 0);
+    double v = 80;
+    for (; now < 5300; now += 100) say(m, now, v, -0.16);  // a touch on the brake
+    for (; now < 30000; now += 100) say(m, now, v += gaining ? 0.08 : 0, -0.1);
+    const double from = v;
+    for (; now < 31800; now += 100) say(m, now, v -= 0.9, -0.55);
+    for (; now < 35000; now += 100) say(m, now, v, -0.1);
+    const Best& b = m.session().best(kBraking);
+    CHECK(near(b.g, 0.55, 0.01) && near(b.from_kmh, from, 2) && b.to_kmh < from - 12);
+    CHECK(b.ms <= 3000);
+  }
+}
+
+/* Off uphill: the tilt goes on reading like gas once the car holds its speed,
+ * and the launch is timed to where it stopped gaining. */
+static void uphill() {
+  Meter m;
+  uint64_t now = 1000;
+  for (; now < 5000; now += 100) say(m, now, 0, 0);
+  double v = 0;
+  for (; now < 9000; now += 100) say(m, now, v += 1.5, 0.5);
+  for (; now < 40000; now += 100) say(m, now, v, 0.1);
+  const Best& b = m.session().best(kLaunch);
+  CHECK(near(b.g, 0.5, 0.01) && b.from_kmh == 0 && near(b.to_kmh, v, 1) && b.ms <= 5000);
+}
+
 static void clock() {
   CarClock c;
   char text[40];
@@ -390,6 +422,8 @@ int main() {
   bests();
   freshness();
   trail();
+  descent();
+  uphill();
   city();
   trouble();
   backwards();
