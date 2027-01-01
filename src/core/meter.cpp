@@ -22,7 +22,7 @@ const double kMostRaw = 30;     // iDrive says "no value" with 65535
 const double kMostG = 2;        // a road car's tyres hold less: a glitch
 const uint64_t kPairMs = 2500;  // two readings further apart are no pair
 const uint64_t kSilentMs = 5000;
-const uint64_t kStallMs = 3500;        // braking that has not slowed the car has ended
+const uint64_t kStallMs = 3500;        // a launch or braking that leaves the speed alone is over
 const double kJump = 60 * M_PI / 180;  // in a second no car turns that far: the GPS was lost
 const double kMoving = 5;              // km/h: below it bumps and doors count for nothing
 
@@ -236,17 +236,21 @@ void Session::speed(double kmh, uint64_t now) {
     // On a hill a car that stands can seem to pull: a launch begins with rolling.
     if (runs_[1].open && now - runs_[1].began > 2000) runs_[1].open = false, runs_[1].peak = 0;
   }
-  Run& brake = runs_[0];
-  if (brake.open && kmh < brake.low) brake.low = kmh, brake.low_at = now;
+  for (unsigned i = 0; i < 2; ++i) {
+    Run& r = runs_[i];
+    if (r.open && (i ? kmh > r.mark : kmh < r.mark)) r.mark = kmh, r.mark_at = now;
+  }
   // The speed follows by up to a second: the end of a run is set right after it.
   for (unsigned i = 0; i < 2; ++i)
     if (runs_[i].peak > 0 && now - runs_[i].last_strong <= 1600) {
       runs_[i].to = kmh;
       keep(runs_[i], kBraking + i);
     }
-  // Braking slows the car. A stretch that has not for a while is the tilt of a
-  // long way down: the next braking is its own.
-  if (brake.open && now - brake.low_at > kStallMs) brake.open = false, brake.peak = 0;
+  // A stretch that has not changed the speed for a while is the tilt of a hill:
+  // it has ended, and the next one is its own.
+  for (unsigned i = 0; i < 2; ++i)
+    if (runs_[i].open && now - runs_[i].mark_at > kStallMs)
+      runs_[i].open = false, runs_[i].peak = 0;
 }
 
 void Session::keep(const Run& r, unsigned kind) {
@@ -258,8 +262,8 @@ void Session::keep(const Run& r, unsigned kind) {
   b.g = r.peak;
   b.from_kmh = r.from;
   b.to_kmh = r.to;
-  // Braking is over when the car stops slowing, whatever the tilt still reads.
-  const uint64_t end = kind == kBraking && r.low_at < r.last_strong ? r.low_at : r.last_strong;
+  // It is over when the speed stops changing, whatever the tilt still reads.
+  const uint64_t end = r.mark_at < r.last_strong ? r.mark_at : r.last_strong;
   b.ms = static_cast<uint32_t>(end - r.began);
   b.rough = r.rough;
 }
@@ -274,8 +278,9 @@ void Session::run(Run& r, unsigned kind, double g, double now_g, double open_at,
     r.open = true;
     r.peak = 0;
     r.rough = false;
-    r.from = r.to = r.low = kmh_;
-    r.began = r.last_strong = r.low_at = at;
+    // A launch is from a standstill, even if the speed already says a little.
+    r.from = r.to = r.mark = kind == kLaunch ? 0 : kmh_;
+    r.began = r.last_strong = r.mark_at = at;
   }
   if (now_g >= open_at / 2) r.last_strong = at;
   if (g > r.peak) r.peak = g;

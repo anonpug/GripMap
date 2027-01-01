@@ -343,6 +343,19 @@ static void descent() {
   }
 }
 
+/* Off uphill: the tilt goes on reading like gas once the car holds its speed,
+ * and the launch is timed to where it stopped gaining. */
+static void uphill() {
+  Meter m;
+  uint64_t now = 1000;
+  for (; now < 5000; now += 100) say(m, now, 0, 0);
+  double v = 0;
+  for (; now < 9000; now += 100) say(m, now, v += 1.5, 0.5);
+  for (; now < 40000; now += 100) say(m, now, v, 0.1);
+  const Best& b = m.session().best(kLaunch);
+  CHECK(near(b.g, 0.5, 0.01) && b.from_kmh == 0 && near(b.to_kmh, v, 1) && b.ms <= 5000);
+}
+
 static void clock() {
   CarClock c;
   char text[40];
@@ -410,6 +423,7 @@ int main() {
   freshness();
   trail();
   descent();
+  uphill();
   city();
   trouble();
   backwards();
