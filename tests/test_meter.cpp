@@ -279,7 +279,7 @@ static void pauses() {
   CHECK(near(before.g, 0.5, 0.01) && before.from_kmh == 80 && before.to_kmh == 65);
   // Back within a moment, still braking just as hard, much slower by now.
   m.interrupt();
-  for (now = 6000; now < 6900; now += 100) say(m, now, 20, -0.5);
+  for (now = 6000; now < 7900; now += 100) say(m, now, 20, -0.5);
   CHECK(m.session().best(kBraking).to_kmh == 65 && m.session().best(kBraking).ms == before.ms);
 
   Meter n;
@@ -356,6 +356,23 @@ static void uphill() {
   CHECK(near(b.g, 0.5, 0.01) && b.from_kmh == 0 && near(b.to_kmh, v, 1) && b.ms <= 5000);
 }
 
+/* The speed that is there when Grip Map starts may be hours old. */
+static void stale() {
+  Meter m;
+  m.accel("{\"acceleration\":{\"lateral\":0.00,\"longitudinal\":0.00}}", 50, 1000);
+  m.speed("{\"speedActual\":57}", 100, 1000);  // left from before
+  double kmh;
+  CHECK(!m.speed_now(1000, &kmh));
+  for (uint64_t now = 1100; now < 12000; now += 100) say(m, now, 0, 0);
+  CHECK(m.speed_now(11900, &kmh) && kmh == 0 && m.checker().speed_changes() == 0);
+  // Back from behind iDrive: what is there now may be from the time away.
+  m.interrupt();
+  m.speed("{\"speedActual\":57}", 200, 60000);
+  CHECK(!m.speed_now(60000, &kmh));
+  m.speed("{\"speedActual\":56}", 201, 61000);
+  CHECK(m.speed_now(61000, &kmh) && kmh == 56);
+}
+
 static void clock() {
   CarClock c;
   char text[40];
@@ -364,16 +381,24 @@ static void clock() {
       "\"year\":2026}}";
   CHECK(!c.now(1000).date);
   c.sample(kTime, 1, 1000);
+  CHECK(!c.now(1000).date);  // it may have been there for hours
+  c.sample(kTime, 2, 1000);
   CHECK(c.now(2000).date == 20261223 && c.now(2000).time == 1541);
   say_stamp(text, sizeof(text), c.now(2000), false);
   CHECK(!strcmp(text, "12/23/2026 3:41 PM"));
   say_stamp(text, sizeof(text), c.now(2000), true);
   CHECK(!strcmp(text, "23.12.2026 15:41"));
-  c.sample(kTime, 1, 50000);  // left behind: not new
+  c.sample(kTime, 2, 50000);  // left behind: not new
   CHECK(!c.now(70000).date);
   c.sample("{\"time\":{\"hour\":0,\"minute\":5,\"second\":9,\"date\":1,\"month\":1,\"year\":2000}}",
-           2, 71000);
+           3, 71000);
   CHECK(!c.now(71000).date);
+  c.sample(kTime, 4, 72000);
+  c.forget();  // back from behind iDrive
+  c.sample(kTime, 4, 73000);
+  CHECK(!c.now(73000).date);
+  c.sample(kTime, 5, 74000);
+  CHECK(c.now(74000).date == 20261223);
   Stamp midnight;
   midnight.date = 20260101;
   say_stamp(text, sizeof(text), midnight, false);
@@ -424,6 +449,7 @@ int main() {
   trail();
   descent();
   uphill();
+  stale();
   city();
   trouble();
   backwards();

@@ -18,7 +18,12 @@ bool whole(const char* text, const char* name, unsigned least, unsigned most, un
 }  // namespace
 
 void CarClock::sample(const char* text, uint64_t sequence, uint64_t now) {
-  if (!text || (heard_ && sequence == sequence_)) return;
+  if (!text) return;
+  // A value that is there already may be hours old: only a new one counts.
+  const bool fresh = sequenced_ && sequence != sequence_;
+  sequenced_ = true;
+  sequence_ = sequence;
+  if (!fresh) return;
   unsigned year, month, day, hour, minute;
   // A clock that was never set says 2000 or so.
   if (!whole(text, "year", 2024, 2099, &year) || !whole(text, "month", 1, 12, &month) ||
@@ -28,7 +33,6 @@ void CarClock::sample(const char* text, uint64_t sequence, uint64_t now) {
     return;
   }
   heard_ = true;
-  sequence_ = sequence;
   at_ = now;
   stamp_.date = year * 10000 + month * 100 + day;
   stamp_.time = static_cast<uint16_t>(hour * 100 + minute);

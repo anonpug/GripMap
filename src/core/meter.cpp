@@ -364,7 +364,7 @@ void Meter::interrupt() {
   checker_.interrupt();
   session_.interrupt();
   accel_at_ = speed_at_ = forward_at_ = 0;
-  has_speed_ = false;
+  has_speed_ = speed_sequenced_ = false;
   feed_.has_side = feed_.has_forward = feed_.has_heading = false;
   rough_ = false;
   rough_from_ = -1;
@@ -420,9 +420,13 @@ void Meter::accel(const char* text, uint64_t sequence, uint64_t now) {
 }
 
 void Meter::speed(const char* text, uint64_t sequence, uint64_t now) {
-  if (!text || (speed_sequenced_ && sequence == speed_sequence_)) return;
+  if (!text) return;
+  // The speed that is there at the start may be hours old: only a new one
+  // counts. It comes every second.
+  const bool fresh = speed_sequenced_ && sequence != speed_sequence_;
   speed_sequenced_ = true;
   speed_sequence_ = sequence;
+  if (!fresh) return;
   double kmh;
   if (!json_number(text, "speedActual", &kmh) || kmh < 0 || kmh > 400) return;
   has_speed_ = true;
