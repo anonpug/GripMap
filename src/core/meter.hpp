@@ -162,8 +162,8 @@ class Session {
   /* A stretch of braking, or a launch. */
   struct Run {
     bool open, rough;
-    double peak, from, to;
-    uint64_t began, last_strong;
+    double peak, from, to, low;  // low: the least speed in it so far
+    uint64_t began, last_strong, low_at;
   };
   void run(Run& r, unsigned kind, double g, double now_g, double open_at, bool may_open, bool rough,
            uint64_t at);
