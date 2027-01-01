@@ -31,6 +31,9 @@ using nbt::app::monotonic_ms;
 const uint64_t kFrameMs = 100;     // the circle moves ten times a second at most
 const uint64_t kGapMs = 3000;      // a loop that stood still this long was set aside
 const uint64_t kReportMs = 10000;  // the debug log's line about the feed
+// People push an app's entry in iDrive twice: the second push reaches Grip Map
+// as it comes up, and would press what the knob is on.
+const uint64_t kQuietMs = 500;
 
 void rest(unsigned ms) {
   const timespec delay = {0, static_cast<long>(ms) * 1000000L};
@@ -39,6 +42,10 @@ void rest(unsigned ms) {
 
 void apply_settings(const nbt::app::Lifecycle& lifecycle) {
   nbt::app::log_set_debug(!strcmp(lifecycle.settings().get("debug_log", "off"), "on"));
+}
+
+bool presses(nbt::ui::NavKey key) {
+  return key == nbt::ui::kNavSelect || key == nbt::ui::kNavTap || key == nbt::ui::kNavHold;
 }
 
 /* False for a move Grip Map has no use for. */
@@ -201,7 +208,7 @@ void App::save() {
 
 int App::run() {
   grip::InputWait idle;
-  uint64_t passed = monotonic_ms(), reported = passed;
+  uint64_t passed = monotonic_ms(), reported = passed, quiet_until = passed + kQuietMs;
   while (!lifecycle_.stopping()) {
     const uint64_t now = monotonic_ms();
     bool changed = false;
@@ -209,8 +216,8 @@ int App::run() {
     if (lifecycle_.stopping()) break;
     if (changed) apply_settings(lifecycle_);
     // Back from behind iDrive: what was read before does not count.
-    const bool shown = lifecycle_.consume_show_requested();
-    if (shown || now - passed > kGapMs) {
+    const bool back = lifecycle_.consume_show_requested() || now - passed > kGapMs;
+    if (back) {
       still_.forget();
       clock_.forget();
       screens_.meter().interrupt();
@@ -219,6 +226,10 @@ int App::run() {
     passed = now;
 
     window_.poll(now);
+    if (back) {  // nor what was pressed while it stood aside
+      window_.nav().drop();
+      quiet_until = now + kQuietMs;
+    }
     look(now);
     const grip::Motion motion = still_.motion(now);
     if (motion != told_) log_debug("motion: %d", static_cast<int>(motion));
@@ -233,10 +244,10 @@ int App::run() {
         lifecycle_.request_stop();
         break;
       }
+      if (presses(event.key) && now < quiet_until) continue;
       // A press means what is on the screen. Something newer is shown first, and
       // while the display takes no frame only BACK works.
-      if (event.key == nbt::ui::kNavSelect || event.key == nbt::ui::kNavTap ||
-          event.key == nbt::ui::kNavHold) {
+      if (presses(event.key)) {
         due_ = screens_.refresh() || due_;
         if (!refused_.waiting()) show(now);
       }

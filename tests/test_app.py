@@ -174,7 +174,8 @@ class UserLaunchTest(unittest.TestCase):
                 temporary.write_text(f"{n} {value}\n")
                 temporary.rename(self.cds / f"nbt-bridge1-cds-{name}")
 
-    def start(self, memory="memory: first run", caps="show,controller,car-data,companion"):
+    def start(self, memory="memory: first run", caps="show,controller,car-data,companion",
+              settle=True):
         for end in (self.app_end, self.controller):
             if end:
                 end.close()
@@ -207,6 +208,8 @@ class UserLaunchTest(unittest.TestCase):
         self.assertRegex("\n".join(app.seen), memory)
         self.sequence, self.rotation = 0, 0
         self.send()
+        if settle:
+            time.sleep(0.6)  # a push this soon is taken for the entry's second one
         return app
 
     def send(self, keys=0):
@@ -400,6 +403,37 @@ class UserLaunchTest(unittest.TestCase):
         self.send(BACK)
         app.wait(r"BACK held: closing", timeout=3)
         self.assertEqual(app.stop(None), 0, app.seen[-20:])
+
+    def test_a_second_push_on_the_entry_is_no_press(self):
+        """People push an app's entry in iDrive twice. The second push reaches
+        the app while it comes up, and would press what the knob is on."""
+        app = self.start(settle=False)
+        self.tap(PRESS)  # at once: ignored, or this opens Best
+        time.sleep(0.6)
+        self.turn(3)
+        self.tap(PRESS)  # Settings
+        self.tap(PRESS)  # the next accent color
+        app.wait(r"saved in", timeout=8)
+        self.assertEqual(self.saved()[1], "settings 1 0 0 0 0 0")
+        app.proc.send_signal(signal.SIGUSR1)  # back from behind iDrive
+        time.sleep(0.05)
+        self.tap(PRESS)  # the second push again
+        time.sleep(0.6)
+        self.tap(PRESS)  # one that counts
+        app.wait(r"saved in", timeout=8)
+        self.assertEqual(self.saved()[1], "settings 2 0 0 0 0 0")
+        # A press that waited while NBT Manager had the app stopped is old.
+        app.proc.send_signal(signal.SIGSTOP)
+        self.send(PRESS)
+        self.send()
+        time.sleep(3.5)
+        app.proc.send_signal(signal.SIGCONT)
+        app.proc.send_signal(signal.SIGUSR1)
+        time.sleep(0.8)
+        self.tap(PRESS)
+        app.wait(r"saved in", timeout=8)
+        self.assertEqual(self.saved()[1], "settings 3 0 0 0 0 0")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_without_permission_or_with_a_damaged_file(self):
         (self.data / "gripmap.dat").write_bytes(b"gripmap 1\nsettings 9")
