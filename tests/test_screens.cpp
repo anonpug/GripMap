@@ -78,6 +78,7 @@ int main() {
   Bench b;
   b.d.noise = 0;
   // While it moves everything works as it does parked.
+  b.d.go(b.s.meter(), 0, 0, 2);  // standing as Grip Map starts
   b.motion = kMoving;
   b.d.go(b.s.meter(), 0.3, 0, 5);
   b.d.go(b.s.meter(), -0.1, 0.35, 1);

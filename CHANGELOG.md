@@ -6,6 +6,7 @@
 - **Hard braking at the bottom of a long hill is no longer missed**, and the time of a best launch or braking stops where the speed stops changing. On a hill it could run on for half a minute.
 - **The time of a session starts when the car first moves.** Standing with the app open before a drive counted as driving.
 - A note on a wide screen no longer splits a number such as 1.2 g over two lines.
+- A speed or clock left over from before Grip Map started is no longer taken for the present one. It could date a drive wrongly, count parked time as driving, or set the sensor check back.
 
 ## 1.1.2
 
