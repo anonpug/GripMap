@@ -465,5 +465,13 @@ int main() {
   CHECK(s.motion(2000) == kStandingStill && s.motion(6000) == kMotionUnknown);
   s.sample("{\"speedActual\":3}", 3, 6000);
   CHECK(s.motion(6000) == kMoving);
+  s.sample("{\"speedActual\":3}", 4, 7000);  // the same speed again, a second later
+  CHECK(s.motion(9500) == kMoving && s.motion(10500) == kMotionUnknown);
+  s.forget();  // what is there when it comes back may be from the last drive
+  s.sample("{\"speedActual\":57}", 40, 20000);
+  s.sample("{\"speedActual\":57}", 40, 20050);
+  CHECK(s.motion(20050) == kMotionUnknown);
+  s.sample("{\"speedActual\":0}", 41, 20900);
+  CHECK(s.motion(20900) == kStandingStill);
   printf("test_meter: %u checks passed\n", checks_made);
 }

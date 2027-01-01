@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Whether the car is known to stand still: NBT Manager's own rule for the
+/* Whether the car is known to stand still, after NBT Manager's rule for the
  * things it only does parked (its src/diag/standstill.cpp). iDrive's speed is
  * published with a sequence number about once a second. Standing still is a 0
  * whose sequence is new since the last look, at most kFreshMs ago, with no
- * other speed since. A value left from before, a stopped feed or no feed at
- * all is "not known", never "standing still". */
+ * other speed since. Moving takes a new sequence number too, which the
+ * manager's rule does not ask: the value that is there at the start can be
+ * from the last drive. Grip Map locks nothing, so that is "not known", as are
+ * a stopped feed and no feed at all. */
 #ifndef GRIP_CORE_STANDSTILL_HPP
 #define GRIP_CORE_STANDSTILL_HPP
 
@@ -29,15 +31,11 @@ class Standstill {
     sequenced_ = true;
     sequence_ = sequence;
     unsigned speed;
-    if (!parse(value, &speed)) return;  // iDrive's "unknown": the last 0 ages
-    if (speed) {
-      known_ = moving_ = true;
-      at_ = now;
-    } else if (fresh) {
-      known_ = true;
-      moving_ = false;
-      at_ = now;
-    }
+    // Nothing new, or iDrive's "unknown": what was heard last ages.
+    if (!fresh || !parse(value, &speed)) return;
+    known_ = true;
+    moving_ = speed != 0;
+    at_ = now;
   }
   Motion motion(uint64_t now) const {
     if (!known_ || now < at_ || now - at_ > kFreshMs) return kMotionUnknown;
