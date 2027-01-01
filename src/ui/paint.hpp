@@ -22,7 +22,8 @@ class Painter {
   static int hit(const View& view, int width, int height, int x, int y);
   static uint32_t accent(unsigned index);
 
-  /* For the tests: told of each text wider than its place. */
+  /* For the tests: told of each text wider than its place, and with a `room`
+   * of -1 of a word split over two lines, at letter `width`. */
   void (*cut)(const char* text, int32_t width, int32_t room);
 
  private:

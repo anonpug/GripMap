@@ -19,8 +19,12 @@ static const char* drawn = "";
 static int drawn_width = 0;
 static void cut(const char* text, int32_t width, int32_t room) {
   ++cuts;
-  printf("%s at %d: \"%s\" needs %d, has %d\n", drawn, drawn_width, text, static_cast<int>(width),
-         static_cast<int>(room));
+  if (room < 0)
+    printf("%s at %d: \"%s\" splits a word at %d\n", drawn, drawn_width, text,
+           static_cast<int>(width));
+  else
+    printf("%s at %d: \"%s\" needs %d, has %d\n", drawn, drawn_width, text, static_cast<int>(width),
+           static_cast<int>(room));
 }
 
 struct Shots {
@@ -215,6 +219,20 @@ static void all(const char* dir, int width, int height) {
   for (int i = 0; i < 6; ++i) w.key(kTurnRight);
   w.key(kPress);
   s.take(w, "wide-check");
+
+  // Gas and brake checked, left and right the owner's word: the check's note.
+  FakeDisk fourth;
+  Kept half;
+  half.calibration.forward = kMatches;
+  half.settings.side = 1;
+  put(fourth, half);
+  Screens o(fourth);
+  CHECK(o.start(true, 0) == kLoaded);
+  o.tick(0, kStandingStill, true);
+  o.key(kOptionKey);
+  for (int i = 0; i < 6; ++i) o.key(kTurnRight);
+  o.key(kPress);
+  s.take(o, "set-check");
 
   // Half a reading, and one that needs the speed.
   FakeDisk third;
