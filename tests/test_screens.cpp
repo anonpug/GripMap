@@ -27,6 +27,7 @@ struct Bench {
   }
   void drive(int blocks) {
     motion = kMoving;
+    pass();  // as the app does all the while
     for (int i = 0; i < blocks; ++i) d.block(s.meter()), pass();
     motion = kStandingStill;
     pass();
@@ -395,6 +396,20 @@ int main() {
     }
     CHECK(t.sessions() == 1 && is(t.view().status, "1 to 1 of 1"));
   }
+
+  // Standing with the app open before the drive is no driving.
+  Bench late;
+  late.d.now += 30 * 60000;
+  late.pass();
+  late.drive(4);  // of 76 s each
+  late.key(kPress);
+  CHECK(late.s.view().page == kBestPage && is(late.s.view().footer, "5 min driven"));
+  late.key(kTurnRight, 2), late.key(kPress, 2);  // cleared: the time starts over
+  CHECK(is(late.s.view().footer, "Under 1 min driven"));
+  late.d.now += 30 * 60000;
+  late.pass();
+  late.drive(1);
+  CHECK(is(late.s.view().footer, "1 min driven"));
 
   // A speed that stops coming does not make the session longer.
   Bench c;

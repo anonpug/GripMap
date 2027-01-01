@@ -71,9 +71,10 @@ class Screens {
   Kept kept_;
   double counted_[kBests];  // of this session's bests, what all time has seen
   uint32_t session_;
-  double side_;        // which way round the all-time turns were counted
-  bool open_;          // the first of the history is the present session
-  uint64_t drove_at_;  // the last time the car moved in it
+  double side_;          // which way round the all-time turns were counted
+  bool open_;            // the first of the history is the present session
+  uint64_t moved_from_;  // the first time the car moved in the session
+  uint64_t drove_at_;    // and the last
   Stamp stamp_;
   unsigned first_row_;
   uint64_t now_;

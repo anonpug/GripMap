@@ -104,6 +104,7 @@ Screens::Screens(Disk& disk)
       session_(0),
       side_(1),
       open_(false),
+      moved_from_(0),
       drove_at_(0),
       first_row_(0),
       now_(0),
@@ -145,7 +146,10 @@ void Screens::tick(uint64_t now, Motion motion, bool car_data, const Stamp& stam
   if (motion != kMotionUnknown) moving_ = motion == kMoving;
   car_data_ = car_data;
   meter_.tick(now);
-  if (motion == kMoving) drove_at_ = now;
+  if (motion == kMoving) {
+    if (!moved_from_ || moved_from_ < meter_.session().began()) moved_from_ = now;
+    drove_at_ = now;
+  }
   if (sure_ && now - sure_at_ > kSureMs) sure_ = false;  // a press much later means something else
   collect();
   record();
@@ -160,10 +164,11 @@ Verdict Screens::checked() const {
                                                                                : kUnchecked;
 }
 
-/* How long the session has been driven. */
+/* How long the session has been driven: from the first time the car moved in
+ * it to the last, so standing before the drive counts for nothing. */
 unsigned long Screens::minutes() const {
-  const uint64_t from = meter_.session().began();
-  return drove_at_ > from ? static_cast<unsigned long>((drove_at_ - from + 30000) / 60000) : 0;
+  if (moved_from_ < meter_.session().began() || drove_at_ < moved_from_) return 0;
+  return static_cast<unsigned long>((drove_at_ - moved_from_ + 30000) / 60000);
 }
 
 /* What was taken for a left turn was a right one, in every number kept. */
