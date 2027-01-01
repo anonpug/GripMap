@@ -7,6 +7,7 @@
 - **The time of a session starts when the car first moves.** Standing with the app open before a drive counted as driving.
 - A note on a wide screen no longer splits a number such as 1.2 g over two lines.
 - A speed or clock left over from before Grip Map started is no longer taken for the present one. It could date a drive wrongly, count parked time as driving, or set the sensor check back.
+- **Pushing twice on Grip Map's entry in iDrive no longer presses a button as it opens.** The second push opened Best, or changed the setting the knob was on. Presses that waited while iDrive had the screen are dropped too.
 
 ## 1.1.2
 
