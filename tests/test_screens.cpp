@@ -54,6 +54,26 @@ int main() {
     CHECK(is(b.s.view().status, "Car data is not allowed"));
     CHECK(is(b.s.view().footer, "Allow car data in NBT Manager, then reopen."));
   }
+  {  // Parked on a hill the car seems to pull: no braking, and no trail.
+    Bench h;
+    h.d.noise = 0;
+    h.drive(1);
+    const Session& drive = h.s.meter().session();
+    const float newest = drive.trail(drive.trail_count() - 1).forward;
+    for (uint64_t i = 1; i <= 600; ++i) {
+      char text[96];
+      snprintf(text, sizeof(text), "{\"acceleration\":{\"lateral\":0.00,\"longitudinal\":%.2f}}",
+               -0.12 * kGravity);
+      h.s.meter().accel(text, 5000000 + i, h.d.now += 50);
+      if (i % 20 == 0) h.s.meter().speed("{\"speedActual\":0}", 6000000 + i, h.d.now);
+    }
+    CHECK(is(h.pass().live.word, "Standing still") && is(h.s.view().live.more, ""));
+    CHECK(is(h.s.view().live.total, "0.12"));
+    CHECK(drive.trail(drive.trail_count() - 1).forward == newest);
+    h.s.meter().accel("{\"acceleration\":{\"lateral\":0.00,\"longitudinal\":3.00}}", 7000000,
+                      h.d.now += 50);
+    CHECK(is(h.pass().live.word, "Speeding up"));  // off, before the speed says so
+  }
   Bench b;
   b.d.noise = 0;
   // While it moves everything works as it does parked.

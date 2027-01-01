@@ -277,8 +277,8 @@ void Session::run(Run& r, unsigned kind, double g, double now_g, double open_at,
 
 void Session::add(const Moment& m) {
   if ((m.has_side && fabs(m.side) > kMostG) || (m.has_forward && fabs(m.forward) > kMostG)) return;
-  // A parked car draws nothing: the last drive's trail stays.
-  if (!has_speed_ || kmh_ >= 1 || fabs(m.side) > 0.1 || fabs(m.forward) > 0.1) {
+  // A parked car draws nothing, also not on a hill: the last drive's trail stays.
+  if (!has_speed_ || kmh_ >= 1 || fabs(m.side) > kHill || fabs(m.forward) > kHill) {
     TrailPoint& p = trail_[(first_ + count_) % kTrail];
     p.side = static_cast<float>(m.side);
     p.forward = static_cast<float>(m.forward);

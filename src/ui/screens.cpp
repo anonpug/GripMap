@@ -498,7 +498,10 @@ void Screens::fill_live(View* v) const {
     l.dot = place(m.side, m.forward, ring);
     const bool turning = fabs(m.side) >= fabs(m.forward);
     const char* const side = m.side > 0 ? "Right turn" : "Left turn";
-    if (total < 0.06) {
+    // Parked on a hill the car seems to pull. A launch shows before the speed.
+    if (motion_ == kStandingStill && total < kHill) {
+      say(l.word, "Standing still");
+    } else if (total < 0.06) {
       say(l.word, "Steady");
     } else {
       say(l.word, turning ? side : m.forward > 0 ? "Speeding up" : "Braking");
